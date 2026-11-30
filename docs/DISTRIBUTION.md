@@ -1,8 +1,13 @@
 # Build a VisionDeck release
 
-Open **Actions → VisionDeck release** and run the workflow on `main`. It tests the project, builds all three packages, and verifies the assets it uploads to the release draft. Select **Publish** to make the release public after those checks. The workflow then verifies the public download links and checksums.
+The **VisionDeck release** workflow publishes two rolling releases.
 
-Pushing a tag that matches the version in `adapters/ui-decky/package.json` also runs the workflow and publishes the verified release. The tag starts with `v`, such as `v0.2.0-alpha.1`. A version with a prerelease suffix is marked as a prerelease.
+| Channel | Publication | Download |
+|---|---|---|
+| Snapshot | Every push to `main`, including merges. GitHub lists it as a prerelease. | [Latest Snapshot](https://github.com/Muscian/VIPG/releases/tag/snapshot) |
+| Stable | In **Actions → VisionDeck release**, run the workflow on `main` and select **stable** when a build is ready to promote. GitHub marks it as **Latest**. | [Latest Stable](https://github.com/Muscian/VIPG/releases/latest) |
+
+Each channel keeps the same release page. The workflow builds and checks a replacement before updating the active build in the release notes. It then verifies the public downloads, moves the channel tag to the build commit, and removes the previous assets. Commit-specific filenames let the installer find the right package while publication is in progress.
 
 ## Build locally
 
@@ -12,7 +17,7 @@ Run from the repository root with Python 3.12 and Node.js installed.
 python3 scripts/package-distribution.py build/distribution
 ```
 
-Choose a destination directory that does not already exist. The `release` directory contains three files.
+Choose a new destination directory. The `release` directory contains three files.
 
 | File | Purpose |
 |---|---|
@@ -20,9 +25,9 @@ Choose a destination directory that does not already exist. The `release` direct
 | `VisionDeck-SteamOS.tar.gz` | Runtime package that the launcher downloads and verifies |
 | `VisionDeck-Decky.zip` | Decky test package for **Install plugin from ZIP** |
 
-Attach all three files to the same GitHub release when uploading manually. Keep the launcher and runtime filenames as generated. The launcher verifies the runtime package against the checksum embedded at build time.
+The default local build makes a versioned launcher. Use `--channel snapshot` or `--channel stable` to build a launcher for a rolling channel. It fetches that channel's current runtime and uses the checksum in GitHub's release metadata.
 
-To test before publishing, copy the launcher and tarball from the same build to **Downloads** on the Steam Deck. The launcher uses the local package if the SHA-256 checksum matches.
+To test before publishing, copy the launcher and tarball from the same build to **Downloads** on the Steam Deck. On a fresh installation, the launcher can use the local package if its SHA-256 checksum matches.
 
 ## Decky Plugin Store
 

@@ -1,0 +1,161 @@
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import tarfile
+
+import pytest
+
+
+INSTALLER = Path(__file__).resolve().parents[1] / "scripts/install-desktop.sh"
+REPOSITORY = "https://github.com/Muscian/VIPG"
+INSTALL = b"""#!/usr/bin/env bash
+set -eu
+data="$XDG_DATA_HOME/visiondeck"
+mkdir -p "$data/venv/bin"
+printf '#!/bin/sh\nexit 0\n' > "$data/venv/bin/visiondeck"
+chmod +x "$data/venv/bin/visiondeck"
+printf '%s\n' "$1" > "$data/revision"
+"""
+
+
+def executable(path: Path, content: str) -> None:
+    path.write_text(content)
+    path.chmod(0o755)
+
+
+@pytest.fixture
+def desktop(tmp_path):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    executable(bin_dir / "kdialog", """#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$VD_DIALOGS"
+case " $* " in
+    *' --yes-label Install '*|*' --yes-label Update '*) exit 0 ;;
+    *' --yesno '*|*' --progressbar '*) exit 1 ;;
+esac
+""")
+    executable(bin_dir / "curl", """#!/usr/bin/env bash
+set -eu
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -o|--output) output=$2; shift ;;
+        https://*) url=$1 ;;
+    esac
+    shift
+done
+printf '%s\n' "$url" >> "$VD_REQUESTS"
+case "$url" in
+    https://api.github.com/repos/Muscian/VIPG/releases/tags/*)
+        cp "$VD_RELEASE" "$output"
+        printf '%s' "${VD_RELEASE_STATUS:-200}"
+        ;;
+    https://github.com/Muscian/VIPG/releases/download/*)
+        cp "$VD_RUNTIME" "$output"
+        ;;
+    *) exit 1 ;;
+esac
+""")
+    executable(bin_dir / "sleep", "#!/bin/sh\nexit 0\n")
+    env = dict(
+        os.environ,
+        HOME=str(tmp_path),
+        PATH=f"{bin_dir}:{os.environ['PATH']}",
+        XDG_DATA_HOME=str(tmp_path / "data"),
+        VD_DIALOGS=str(tmp_path / "dialogs"),
+        VD_REQUESTS=str(tmp_path / "requests"),
+        VD_RELEASE=str(tmp_path / "release.json"),
+        VD_RUNTIME=str(tmp_path / "runtime.tar.gz"),
+    )
+
+    def launch(channel="snapshot"):
+        return subprocess.run(
+            ["bash", INSTALLER, f"{REPOSITORY}/unused", "0" * 64, channel],
+            env=env,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+
+    return env, launch
+
+
+def release(env, build, *, channel="snapshot", digest=None):
+    runtime = Path(env["VD_RUNTIME"])
+    with tarfile.open(runtime, "w:gz") as archive:
+        source = INSTALL + f"# Build {build}\n".encode()
+        entry = tarfile.TarInfo("scripts/setup-steamos.sh")
+        entry.size = len(source)
+        archive.addfile(entry, io.BytesIO(source))
+    sha = hashlib.sha256(runtime.read_bytes()).hexdigest()
+    name = f"VisionDeck-SteamOS-{build}.tar.gz"
+    url = f"{REPOSITORY}/releases/download/{channel}/{name}"
+    Path(env["VD_RELEASE"]).write_text(json.dumps({
+        "tag_name": channel,
+        "draft": False,
+        "prerelease": channel == "snapshot",
+        "body": f"Release notes\n\nBuild: `{build}`\n",
+        "assets": [
+            {
+                "name": "VisionDeck-SteamOS-bbbbbbbbbbbb.tar.gz",
+                "state": "uploaded",
+                "browser_download_url": f"{REPOSITORY}/unused-staged-build",
+                "digest": f"sha256:{'b' * 64}",
+            },
+            {
+                "name": name,
+                "state": "uploaded",
+                "browser_download_url": url,
+                "digest": f"sha256:{digest or sha}",
+            },
+        ],
+    }))
+    return sha, url
+
+
+def test_installs_and_updates_from_the_active_snapshot(desktop, tmp_path):
+    env, launch = desktop
+    revision = Path(env["XDG_DATA_HOME"]) / "visiondeck/revision"
+    first, first_url = release(env, "0123456789ab")
+    assert launch().returncode == 0
+    assert revision.read_text().strip() == first
+    second, second_url = release(env, "0123456789ac")
+    assert launch().returncode == 0
+    assert revision.read_text().strip() == second
+    assert launch().returncode == 0
+    dialogs = (tmp_path / "dialogs").read_text()
+    assert "--yes-label Install" in dialogs
+    assert "--yes-label Update" in dialogs
+    assert "already up to date on Snapshot" in dialogs
+    requests = (tmp_path / "requests").read_text()
+    assert requests.count(first_url) == requests.count(second_url) == 1
+    assert "unused-staged-build" not in requests
+
+
+def test_failed_update_keeps_the_installed_revision(desktop, tmp_path):
+    env, launch = desktop
+    revision = Path(env["XDG_DATA_HOME"]) / "visiondeck/revision"
+    first, _ = release(env, "0123456789ab")
+    assert launch().returncode == 0
+    release(env, "0123456789ac", digest="a" * 64)
+    assert launch().returncode == 1
+    assert revision.read_text().strip() == first
+    assert "--error" in (tmp_path / "dialogs").read_text()
+
+
+def test_update_checks_stable_without_falling_back_to_snapshot(desktop, tmp_path):
+    env, launch = desktop
+    release(env, "0123456789ab")
+    assert launch().returncode == 0
+    env["VD_RELEASE_STATUS"] = "404"
+    assert launch("stable").returncode == 0
+    assert "No Stable release is available yet" in (tmp_path / "dialogs").read_text()
+    assert (tmp_path / "requests").read_text().endswith("/releases/tags/stable\n")
+
+    env.pop("VD_RELEASE_STATUS")
+    stable, stable_url = release(env, "0123456789ad", channel="stable")
+    assert launch("stable").returncode == 0
+    assert Path(env["XDG_DATA_HOME"], "visiondeck/revision").read_text().strip() == stable
+    assert (tmp_path / "requests").read_text().endswith(stable_url + "\n")

@@ -1,21 +1,39 @@
 # Embedded in the .desktop launcher by package-distribution.py.
 set -euo pipefail
 title=VisionDeck
+repository=Muscian/VIPG
+kind=${3:-versioned}
+channel=stable
+label=Stable
+if [[ $kind == snapshot ]]; then
+    channel=snapshot
+    label=Snapshot
+fi
+
 command -v kdialog >/dev/null
-if ! kdialog --title "$title" --yes-label "Install or update" --no-label "Exit" \
-    --yesno '<h2>Install VisionDeck</h2><p>Connect your Steam Deck to the internet so VisionDeck can download its speech models.</p>'; then
+data=${XDG_DATA_HOME:-$HOME/.local/share}/visiondeck
+cli=$data/venv/bin/visiondeck
+action=Install
+message="Connect your Steam Deck to the internet so VisionDeck can download its speech models."
+if [[ -x $cli ]]; then
+    action=Update
+    message="Check GitHub for the latest $label build. Your game profiles will be kept."
+elif [[ $kind != versioned ]]; then
+    message="Install the latest $label build. Keep your Steam Deck connected to the internet during setup."
+fi
+if ! kdialog --title "$title" --yes-label "$action" --no-label "Exit" \
+    --yesno "<h2>$action VisionDeck</h2><p>$message</p>"; then
     exit 0
 fi
 
-data=${XDG_DATA_HOME:-$HOME/.local/share}/visiondeck
+umask 077
 mkdir -p "$data"
 scratch=$(mktemp -d)
-umask 077
 log=$(mktemp "$data/install-desktop.XXXXXXXX.log")
-progress="Installing VisionDeck. Downloads can take a few minutes."
 qdbus=$(command -v qdbus6 || command -v qdbus || true)
 dialog_service=
 dialog_path=
+progress="Preparing VisionDeck. Downloads can take a few minutes."
 if [[ -n $qdbus ]] && reference=$(kdialog --title "$title" --progressbar "$progress" 0); then
     read -r dialog_service dialog_path <<< "$reference"
 else
@@ -29,43 +47,124 @@ close_progress() {
     fi
 }
 trap 'close_progress; rm -rf -- "$scratch"' EXIT
+
+download() {
+    curl --fail --silent --show-error --location --retry 2 --connect-timeout 20 --max-time 180 "$@"
+}
+
 matches_revision() {
     printf '%s  %s\n' "$2" "$1" | sha256sum --check --status
 }
 
-fetch_runtime() {
+# Select the active build from a single GitHub release response.
+latest_asset() {
+    if ! command -v jq >/dev/null; then
+        echo "jq is required to read GitHub release metadata." >&2
+        return 1
+    fi
+    local status
+    status=$(curl --silent --show-error --location --connect-timeout 20 --max-time 30 \
+        --header "Cache-Control: no-cache" --output "$scratch/release.json" --write-out '%{http_code}' \
+        "https://api.github.com/repos/$repository/releases/tags/$channel") || return 1
+    case $status in
+        404) return 4 ;;
+        200) ;;
+        *) echo "GitHub returned HTTP $status for the $label channel." >&2; return 1 ;;
+    esac
+
+    jq -er --arg channel "$channel" --arg base "https://github.com/$repository/releases/download/$channel" '
+        select(.draft == false and .tag_name == $channel and .prerelease == ($channel == "snapshot"))
+        | (.body | match("(?m)^Build: \u0060(?<id>[0-9a-f]{12})\u0060$").captures[0].string) as $build
+        | ("VisionDeck-SteamOS-" + $build + ".tar.gz") as $name
+        | .assets[]
+        | select(.name == $name and .state == "uploaded")
+        | select(.browser_download_url == ($base + "/" + $name))
+        | select(.digest | type == "string" and test("^sha256:[0-9a-f]{64}$"))
+        | [.browser_download_url, (.digest | sub("^sha256:"; ""))] | @tsv
+    ' "$scratch/release.json"
+}
+
+installed_revision() {
+    [[ -f $data/revision && $(cat "$data/revision") == "$1" ]] && timeout 5 "$cli" health
+}
+
+apply_runtime() {
+    local revision=$1
+    matches_revision "$scratch/runtime.tar.gz" "$revision" &&
+        tar -xzf "$scratch/runtime.tar.gz" -C "$scratch" &&
+        bash "$scratch/scripts/setup-steamos.sh" "$revision"
+}
+
+install_latest() {
+    local asset url revision attempt status
+    for attempt in 1 2 3; do
+        if asset=$(latest_asset); then
+            read -r url revision <<< "$asset"
+            if installed_revision "$revision"; then
+                return 3
+            fi
+            if download "$url" -o "$scratch/runtime.tar.gz" && matches_revision "$scratch/runtime.tar.gz" "$revision"; then
+                apply_runtime "$revision" || return 1
+                return 0
+            fi
+            echo "Could not download or verify the $label runtime." >&2
+        else
+            status=$?
+            if [[ $status == 4 ]]; then
+                return 4
+            fi
+        fi
+        sleep "$attempt"
+    done
+    return 1
+}
+
+install() {
+    local downloads local_bundle
     downloads=$(xdg-user-dir DOWNLOAD 2>/dev/null || printf '%s/Downloads' "$HOME")
     local_bundle="$downloads/VisionDeck-SteamOS.tar.gz"
-    if [[ -f $local_bundle ]] && matches_revision "$local_bundle" "$2"; then
-        cp -- "$local_bundle" "$scratch/runtime.tar.gz"
+    if [[ $action == Install && -f $local_bundle ]] && matches_revision "$local_bundle" "$2"; then
+        cp -- "$local_bundle" "$scratch/runtime.tar.gz" && apply_runtime "$2"
+    elif [[ $action == Install && $kind == versioned ]]; then
+        download "$1" -o "$scratch/runtime.tar.gz" && apply_runtime "$2"
     else
-        curl --fail --silent --show-error --location --retry 3 --connect-timeout 20 \
-            --max-time 180 "$1" -o "$scratch/runtime.tar.gz"
+        install_latest
     fi
 }
 
-if (
-    fetch_runtime "$1" "$2" &&
-    matches_revision "$scratch/runtime.tar.gz" "$2" &&
-    tar -xzf "$scratch/runtime.tar.gz" -C "$scratch" &&
-    bash "$scratch/scripts/setup-steamos.sh" "$2"
-) >"$log" 2>&1; then
+if install "$1" "$2" >"$log" 2>&1; then
     close_progress
     rm -f -- "$log"
-    cli=$data/venv/bin/visiondeck
+    result="VisionDeck is installed"
+    if [[ $action == Update ]]; then
+        result="VisionDeck was updated"
+    fi
     while kdialog --title "$title" --yes-label "Test voice" --no-label "Done" \
-        --yesno '<h2>VisionDeck is installed</h2><p>You can test the voice now. In Gaming Mode, open VisionDeck from Decky to use the screen reader and visual filters.</p><p>The guide explains how to install Decky and the VisionDeck plugin.</p>'; do
+        --yesno "<h2>$result</h2><p>In Gaming Mode, open VisionDeck from Decky to use the screen reader and filters.</p>"; do
         if ! "$cli" speak "VisionDeck is ready. This is the test voice."; then
             kdialog --title "$title" --error "The voice test failed. Reopen the installer to repair the service."
             break
         fi
     done
     if kdialog --title "$title" --yes-label "Open guide" --no-label "Close" \
-        --yesno '<h2>Use VisionDeck in a game</h2><p>The guide shows how to open the panel with your controller and enable filters in your first game.</p>'; then
+        --yesno '<h2>Use VisionDeck in a game</h2><p>The guide shows how to open the panel with your controller and enable filters.</p>'; then
         xdg-open https://github.com/Muscian/VIPG/blob/main/docs/INSTALLATION_STEAM_DECK.md
     fi
 else
+    status=$?
     close_progress
-    kdialog --title "$title" --error "Setup could not finish. Check your internet connection and available disk space, then reopen the installer.\n\nLog: $log"
-    exit 1
+    case $status in
+        3)
+            rm -f -- "$log"
+            kdialog --title "$title" --msgbox "VisionDeck is already up to date on $label."
+            ;;
+        4)
+            rm -f -- "$log"
+            kdialog --title "$title" --msgbox "No $label release is available yet. You can try a published build from GitHub Releases."
+            ;;
+        *)
+            kdialog --title "$title" --error "Setup could not finish. Check your internet connection and available disk space, then retry."$'\n\n'"Log: $log"
+            exit 1
+            ;;
+    esac
 fi

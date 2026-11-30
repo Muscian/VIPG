@@ -4,6 +4,7 @@ import argparse
 import base64
 import gzip
 import hashlib
+import io
 import json
 import shutil
 import subprocess
@@ -53,7 +54,7 @@ def add_runtime(archive: tarfile.TarFile) -> None:
                 archive.addfile(entry, stream)
 
 
-def desktop_launcher(url: str, revision: str) -> str:
+def desktop_launcher(url: str, revision: str, channel: str) -> str:
     source = (ROOT / "scripts/install-desktop.sh").read_bytes()
     bootstrap = base64.b64encode(source).decode("ascii")
     # Desktop Entry Exec does not support multi-line shell scripts.
@@ -64,13 +65,14 @@ Name=Install VisionDeck
 Comment=Install VisionDeck on Steam Deck
 Icon=preferences-desktop-accessibility
 Terminal=false
-Exec=bash -c "echo {bootstrap} | base64 -d | bash -s -- {url} {revision}"
+Exec=bash -c "echo {bootstrap} | base64 -d | bash -s -- {url} {revision} {channel}"
 """
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="New directory for build artifacts")
+    parser.add_argument("--channel", choices=("versioned", "stable", "snapshot"), default="versioned")
     args = parser.parse_args()
     output = args.output.resolve()
     output.mkdir(parents=True)
@@ -82,11 +84,22 @@ def main() -> None:
         with gzip.GzipFile(filename="", fileobj=file, mode="wb", mtime=0) as compressed:
             with tarfile.open(fileobj=compressed, mode="w") as archive:
                 add_runtime(archive)
+                if args.channel != "versioned":
+                    commit = subprocess.check_output(
+                        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True,
+                    ).strip()
+                    metadata = json.dumps({
+                        "channel": args.channel, "commit": commit, "version": version,
+                    }).encode()
+                    entry = tarfile.TarInfo("visiondeck-build.json")
+                    entry.size = len(metadata)
+                    archive.addfile(entry, io.BytesIO(metadata))
     runtime.chmod(0o644)
     revision = hashlib.sha256(runtime.read_bytes()).hexdigest()
-    url = f"https://github.com/Muscian/VIPG/releases/download/v{version}/{runtime.name}"
+    tag = f"v{version}" if args.channel == "versioned" else args.channel
+    url = f"https://github.com/Muscian/VIPG/releases/download/{tag}/{runtime.name}"
     launcher = release / "Install-VisionDeck.desktop"
-    launcher.write_text(desktop_launcher(url, revision), encoding="utf-8")
+    launcher.write_text(desktop_launcher(url, revision, args.channel), encoding="utf-8")
     launcher.chmod(0o755)
 
     store = output / "decky-source"
