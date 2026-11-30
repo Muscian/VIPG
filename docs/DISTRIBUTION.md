@@ -1,5 +1,11 @@
 # Build a VisionDeck release
 
+Open **Actions → VisionDeck release** and run the workflow on `main`. It tests the project, builds all three packages, and verifies the assets it uploads to the release draft. Select **Publish** to make the release public after those checks. The workflow then verifies the public download links and checksums.
+
+Pushing a tag that matches the version in `adapters/ui-decky/package.json` also runs the workflow and publishes the verified release. The tag starts with `v`, such as `v0.2.0-alpha.1`. A version with a prerelease suffix is marked as a prerelease.
+
+## Build locally
+
 Run from the repository root with Python 3.12 and Node.js installed.
 
 ```bash
@@ -14,7 +20,7 @@ Choose a destination directory that does not already exist. The `release` direct
 | `VisionDeck-SteamOS.tar.gz` | Runtime package that the launcher downloads and verifies |
 | `VisionDeck-Decky.zip` | Decky test package for **Install plugin from ZIP** |
 
-Attach all three files to the same GitHub release. Use the version in `adapters/ui-decky/package.json` with a `v` prefix. For this alpha, use `v0.2.0-alpha.1` and mark it as a prerelease. Keep the launcher and runtime filenames as generated. The launcher verifies the runtime package against the checksum embedded at build time.
+Attach all three files to the same GitHub release when uploading manually. Keep the launcher and runtime filenames as generated. The launcher verifies the runtime package against the checksum embedded at build time.
 
 To test before publishing, copy the launcher and tarball from the same build to **Downloads** on the Steam Deck. The launcher uses the local package if the SHA-256 checksum matches.
 
