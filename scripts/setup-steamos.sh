@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $EUID != 0 && $(uname -m) == x86_64 ]] || {
+    echo "Ejecuta como usuario de SteamOS x86_64." >&2
+    exit 1
+}
+repo=$(cd -- "$(dirname -- "$0")/.." && pwd)
+data=${XDG_DATA_HOME:-$HOME/.local/share}/visiondeck
+config=${XDG_CONFIG_HOME:-$HOME/.config}
+mkdir -p "$data"
+exec 9>"$data/install.lock"
+flock -x 9
+umask 077
+revision=${1:-}
+if [[ -n $revision && -f $data/revision && $(cat "$data/revision") == "$revision" ]]; then
+    if timeout 5 "$data/venv/bin/visiondeck" health; then
+        exit 0
+    fi
+fi
+scratch=$(mktemp -d "$data/install.XXXXXXXX")
+trap 'rm -rf -- "$scratch"' EXIT
+mkdir -p "$data"/{tools,native,voices} "$config"/{vkBasalt,systemd/user,visiondeck/profiles}
+(cd "$repo" && sha256sum --quiet -c scripts/native.sha256)
+uv=$data/tools/uv
+if [[ ! -x $uv ]]; then
+    curl --fail --location --retry 3 --connect-timeout 20 --max-time 180 https://github.com/astral-sh/uv/releases/download/0.9.18/uv-x86_64-unknown-linux-gnu.tar.gz -o "$scratch/uv.tar.gz"
+    echo "c2def3db178ade63933fa15ffc96e882c196ce53e06173dcee05b36c5f6f68f5  $scratch/uv.tar.gz" | sha256sum -c -
+    tar -xzf "$scratch/uv.tar.gz" -C "$scratch" uv-x86_64-unknown-linux-gnu/uv
+    install -m755 "$scratch/uv-x86_64-unknown-linux-gnu/uv" "$uv"
+fi
+export UV_PYTHON_INSTALL_DIR="$data/python" UV_CACHE_DIR="$data/cache"
+echo "Preparando el servicio y las voces…"
+mkdir -p "$data/environments"
+environment=$(mktemp -d "$data/environments/install.XXXXXXXX")
+cleanup() {
+    rm -rf -- "$scratch"
+    if [[ $(readlink "$data/venv" || true) != "$environment" ]]; then
+        rm -rf -- "$environment"
+    fi
+}
+trap cleanup EXIT
+"$uv" venv --python 3.12 "$environment"
+"$uv" pip install --python "$environment/bin/python" "$repo[deck]"
+py=$environment/bin/python
+"$py" "$repo/scripts/download-models.py" "$data"
+cp -R "$repo/shaders" "$data/"
+cp -R "$repo/adapters/visual-vkbasalt/native/." "$data/native/"
+install -m755 "$repo/adapters/capture-pipewire/native/libvisiondeck_capture.so" "$data/native/"
+install -m755 "$repo/scripts/launch" "$data/launch"
+install -m755 "$repo/scripts/emudeck.sh" "$data/emudeck"
+install -m644 "$repo/LICENSE" "$data/LICENSE"
+"$py" "$repo/scripts/configure.py"
+if [[ ! -e $config/vkBasalt/vkBasalt.conf && ! -L $config/vkBasalt/vkBasalt.conf ]]; then
+    ln -s visiondeck.conf "$config/vkBasalt/vkBasalt.conf"
+fi
+# Keep the old interpreter usable until the new service answers.
+previous=$(readlink "$data/venv" || true)
+if [[ -d $data/venv && ! -L $data/venv ]]; then
+    legacy=$(mktemp -d "$data/environments/legacy.XXXXXXXX")
+    previous="$legacy/venv"
+    mv -- "$data/venv" "$previous"
+fi
+ln -s "$environment" "$scratch/venv"
+# Place the replacement on the same filesystem for atomic activation.
+mv -Tf "$scratch/venv" "$data/venv.next"
+mv -Tf "$data/venv.next" "$data/venv"
+service=visiondeck-daemon.service
+if systemctl --user daemon-reload && systemctl --user enable --now "$service" &&
+   systemctl --user restart "$service"; then
+    for attempt in {1..15}; do
+        if timeout 2 "$data/venv/bin/visiondeck" health 2>"$scratch/health.err"; then
+            printf '%s\n' "$revision" > "$scratch/revision"
+            mv -Tf "$scratch/revision" "$data/revision"
+            if [[ $previous == "$data/environments/"* ]]; then
+                rm -rf -- "$previous"
+            fi
+            exit 0
+        fi
+        sleep 0.4
+    done
+    cat "$scratch/health.err" >&2
+fi
+if [[ -n $previous ]]; then
+    ln -s "$previous" "$data/venv.next"
+    mv -Tf "$data/venv.next" "$data/venv"
+    systemctl --user restart "$service" || true
+else
+    systemctl --user disable --now "$service" || true
+    rm -f -- "$data/venv"
+fi
+echo "El servicio de VisionDeck no pudo iniciarse." >&2
+exit 1

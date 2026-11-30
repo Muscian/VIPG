@@ -1,25 +1,17 @@
 # VisionDeck
 
-VisionDeck ayuda a jugadores con baja visión a ampliar una parte del juego, distinguir bordes y escuchar texto en pantalla. Su primera plataforma es Steam Deck. El OCR y la síntesis de voz funcionan en el dispositivo después de instalar los modelos.
+VisionDeck es un proyecto de código abierto en alfa para jugar con baja visión en Steam Deck. Lo empecé porque soy desarrollador, tengo una discapacidad visual y quería volver a jugar a mis juegos favoritos de forma sencilla. Quiero compartir lo que me ayuda con otras personas que también lo necesiten.
 
-## Inicio rápido en Steam Deck
+Con VisionDeck podés ampliar una parte de la imagen, aumentar el contraste, destacar bordes y escuchar el texto que aparece en pantalla. El reconocimiento de texto y la voz funcionan en la consola después de descargar los modelos.
 
-En Modo Escritorio, abre Konsole en la raíz de esta copia del repositorio y ejecuta:
+— Lucas Musciano
 
-```bash
-./scripts/install-steamos.sh
-~/.local/share/visiondeck/venv/bin/visiondeck health
-```
+## Instalar en Steam Deck
 
-En las propiedades del juego, pega esta línea en **Opciones de lanzamiento**. El instalador imprime la ruta correspondiente si usas otra cuenta.
+- **Modo Escritorio.** Cuando se publique el paquete alfa, descargá **Instalar VisionDeck** desde [Releases](https://github.com/Muscian/VIPG/releases), abrilo desde Descargas y elegí **Instalar o actualizar**. Al terminar, probá la voz.
+- **Modo Juego.** Si ya tenés Decky Loader, podés probar el paquete ZIP de VisionDeck desde los ajustes de desarrollador de Decky. Abrí **… → Decky → VisionDeck** y elegí **Preparar VisionDeck**. La publicación en la tienda de Decky está pendiente.
 
-```text
-ENABLE_VKBASALT=1 "/home/deck/.local/share/visiondeck/launch" %command%
-```
-
-Abre **… → Decky → VisionDeck**, selecciona **Alto contraste** y pulsa **Leer región ahora**. Asigna F8 a un botón trasero desde Steam Input para leer con el menú cerrado. El perfil inicial tiene los filtros y la lectura continua apagados.
-
-[Instalación, diagramas, EmuDeck y solución de problemas](docs/INSTALLATION_STEAM_DECK.md)
+La [guía de instalación](docs/INSTALLATION_STEAM_DECK.md) explica cómo usar el mando, habilitar los filtros en un juego y reportar fallos. Si probás esta alfa, contá qué juego usaste y qué paso te resultó difícil en el [registro de incidencias](https://github.com/Muscian/VIPG/issues).
 
 ## Arquitectura
 
@@ -58,7 +50,11 @@ python3 -m venv .venv
 (cd adapters/ui-decky && npm ci && npm run build)
 ```
 
-## Roadmap
+## Publicar una versión
+
+La [guía de distribución](docs/DISTRIBUTION.md) cubre el instalador y el paquete de Decky. Los recorridos que hay que probar están en la [especificación de distribución](specs/05-distribution.md).
+
+## Próximos pasos
 
 - **Esta versión** incluye lectura manual y de subtítulos, perfiles por juego, tres shaders en caliente, CLI, plugin de Decky e integración con RetroArch.
 - **Siguiente hito** es completar la matriz física en Steam Deck LCD/OLED con Vulkan nativo, DXVK, VKD3D y EmuDeck y publicar mediciones de latencia y batería.

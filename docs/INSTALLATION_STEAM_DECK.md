@@ -1,29 +1,20 @@
 # Instalar VisionDeck en Steam Deck
 
-## 1. Instalar en Modo Escritorio
+VisionDeck es software abierto en alfa. La primera instalación necesita internet para descargar Python, los modelos de lectura y las voces.
 
-Necesitas SteamOS x86_64, conexión durante la instalación y espacio en el directorio personal para Python, ONNX Runtime, OpenCV y las voces. Para usar el menú **…**, instala Decky Loader en tu Deck. La CLI también permite manejar todo el servicio.
+## 1. Instalar VisionDeck
 
-Desde Steam, elige **Encendido → Cambiar a escritorio**. Abre la carpeta del repositorio en Dolphin, haz clic derecho y elige **Abrir terminal aquí**.
+### Desde el modo Escritorio
 
-```bash
-./scripts/install-steamos.sh
-systemctl --user status visiondeck-daemon.service --no-pager
-~/.local/share/visiondeck/venv/bin/visiondeck health
-```
+1. En Steam, elegí **Encendido → Cambiar a escritorio**.
+2. En [Releases](https://github.com/Muscian/VIPG/releases), descargá **Instalar-VisionDeck.desktop** cuando esté disponible. En **Descargas**, abrí el archivo y elegí **Instalar o actualizar**. Si Plasma pregunta si querés ejecutar el lanzador, revisá que provenga del release de VisionDeck y elegí **Ejecutar**.
+3. Elegí **Probar voz** y escuchá el mensaje de prueba. Para usar el panel con el mando, instalá [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader#installation) si aún no lo tenés y agregá el complemento VisionDeck.
 
-El script verifica las bibliotecas nativas, prepara Python 3.12 y el entorno virtual, instala RapidOCR y descarga el reconocedor latino y las voces española e inglesa. Los modelos llevan SHA-256 y las voces incluyen sus fichas. Si hay npm, compila el panel con el lockfile. En los demás casos instala el frontend ya compilado. Puedes repetir la instalación para actualizar conservando los perfiles.
+### Desde el modo Juego con Decky
 
-| Ruta bajo tu directorio personal | Contenido |
-|---|---|
-| `.local/share/visiondeck/` | Entorno, modelos, shaders, lanzador y VisionDeck.zip |
-| `.config/visiondeck/profiles/` | Excepciones globales y por juego |
-| `.config/vkBasalt/visiondeck.conf` | Configuración de shaders propia |
-| `.local/share/vulkan/implicit_layer.d/visiondeck-*.json` | Manifiestos de 32 y 64 bits |
-| `.config/systemd/user/visiondeck-daemon.service` | Servicio de usuario |
-| `homebrew/plugins/VisionDeck/` | Plugin de acceso rápido |
+El paquete de prueba se instala con **Install plugin from ZIP** en los ajustes de desarrollador de Decky. Una vez instalado, abrí **… → Decky → VisionDeck** y pulsá **Preparar VisionDeck**. Cuando termine, elegí **Probar voz**. El recorrido de búsqueda e instalación desde la tienda estará disponible si Decky acepta VisionDeck.
 
-Si el instalador indica que Decky gestiona el directorio de plugins, activa su **Developer mode** y usa **Install plugin from ZIP** con `~/.local/share/visiondeck/VisionDeck.zip`. Regresa a Game Mode o recarga el plugin desde los ajustes de Decky.
+Los dos métodos conservan los perfiles cuando actualizás. Si la preparación falla, revisá la conexión o el espacio disponible y volvé a intentarlo.
 
 ## 2. Activar los filtros en un juego
 
@@ -114,3 +105,26 @@ Para aceptar en hardware, abre un título Vulkan nativo, uno Proton/DXVK, uno Pr
 ```
 
 Se conservan los perfiles en `~/.config/visiondeck/profiles/`. Retira también la opción de lanzamiento de Steam y el argumento adicional de RetroArch de los accesos directos que configuraste. Si instalaste el plugin desde Decky y ese directorio lo gestiona Loader, elimínalo desde sus ajustes.
+
+## Instalación desde el código fuente
+
+Desde Steam, elige **Encendido → Cambiar a escritorio**. Abre la carpeta del repositorio en Dolphin, haz clic derecho y elige **Abrir terminal aquí**.
+
+```bash
+./scripts/install-steamos.sh
+systemctl --user status visiondeck-daemon.service --no-pager
+~/.local/share/visiondeck/venv/bin/visiondeck health
+```
+
+El script verifica las bibliotecas nativas, prepara Python 3.12 y el entorno virtual, instala RapidOCR y descarga el reconocedor latino y las voces española e inglesa. Los modelos llevan SHA-256 y las voces incluyen sus fichas. Si hay npm, compila el panel con el lockfile. En los demás casos instala el frontend ya compilado. Puedes repetir la instalación para actualizar conservando los perfiles.
+
+| Ruta bajo tu directorio personal | Contenido |
+|---|---|
+| `.local/share/visiondeck/` | Entorno, modelos, shaders, lanzador y VisionDeck.zip |
+| `.config/visiondeck/profiles/` | Excepciones globales y por juego |
+| `.config/vkBasalt/visiondeck.conf` | Configuración de shaders propia |
+| `.local/share/vulkan/implicit_layer.d/visiondeck-*.json` | Manifiestos de 32 y 64 bits |
+| `.config/systemd/user/visiondeck-daemon.service` | Servicio de usuario |
+| `homebrew/plugins/VisionDeck/` | Plugin de acceso rápido |
+
+Si el instalador indica que Decky gestiona el directorio de plugins, activa su **Developer mode** y usa **Install plugin from ZIP** con `~/.local/share/visiondeck/VisionDeck.zip`. Regresa a Game Mode o recarga el plugin desde los ajustes de Decky.

@@ -24,8 +24,8 @@ elif [[ -d $plugin ]]; then
     echo "Retira VisionDeck desde los ajustes de Decky."
 fi
 if [[ -d $data && ! -L $data ]]; then
-    rm -rf -- "$data"/{tools,native,voices,ocr,venv,python,cache,shaders}
-    rm -f -- "$data"/{VisionDeck.zip,launch,emudeck,LICENSE,install.lock}
+    rm -rf -- "$data"/{tools,native,voices,ocr,venv,python,cache,shaders,environments}
+    rm -f -- "$data"/{VisionDeck.zip,launch,emudeck,LICENSE,revision,venv.next}
     rmdir --ignore-fail-on-non-empty "$data"
 fi
 echo "Desinstalado. Perfiles conservados en $config/visiondeck/profiles."
