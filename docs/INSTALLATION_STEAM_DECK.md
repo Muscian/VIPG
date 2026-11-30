@@ -7,14 +7,18 @@ VisionDeck is an open-source alpha. The first installation needs internet access
 ### Desktop Mode
 
 1. In Steam, select **Power → Switch to Desktop**.
-2. Download **Install-VisionDeck.desktop** into **Downloads**. Open it from Dolphin and select **Install or update**. The installer downloads the runtime from the same release. If Plasma asks whether to run the launcher, confirm that it came from VisionDeck and select **Execute**. [GitHub Releases](https://github.com/Muscian/VIPG/releases)
+2. Download the **Install-VisionDeck** launcher from your chosen release into **Downloads**. Open it from Dolphin and select **Install**. If Plasma asks whether to run the launcher, confirm that it came from VisionDeck and select **Execute**. [Latest Snapshot](https://github.com/Muscian/VIPG/releases/tag/snapshot) · [GitHub Releases](https://github.com/Muscian/VIPG/releases)
 3. Select **Test voice** and listen for the test sentence. To open the panel with the controller, set up Decky Loader and install the VisionDeck plugin. [Decky Loader installation](https://github.com/SteamDeckHomebrew/decky-loader#installation)
+
+### Update in Desktop Mode
+
+Keep the launcher and reopen it when you want an update. Once VisionDeck is installed, the launcher shows **Update**. It checks the latest build in its channel and keeps your game profiles. Use the Stable launcher for promoted builds or the Snapshot launcher for changes merged to `main`. The earlier alpha launcher was pinned to its release. Download the new launcher once to get the **Update** button.
 
 ### Gaming Mode with Decky
 
-Download **VisionDeck-Decky.zip** and use **Install plugin from ZIP** in Decky's developer settings. Open **… → Decky → VisionDeck** and select **Set up VisionDeck**. Once setup finishes, select **Test voice**. The store listing requires Decky's approval. [GitHub Releases](https://github.com/Muscian/VIPG/releases)
+Download the **VisionDeck-Decky** ZIP and use **Install plugin from ZIP** in Decky's developer settings. Open **… → Decky → VisionDeck** and select **Set up VisionDeck**. Once setup finishes, select **Test voice**. The store listing requires Decky's approval. [GitHub Releases](https://github.com/Muscian/VIPG/releases)
 
-Both methods keep your profiles when you update. If setup fails, check your connection and available disk space, then try again.
+Both methods keep your profiles when you update. If you installed the panel from a release ZIP, use the ZIP from the same build when updating the panel. If setup fails, check your connection and available disk space, then try again.
 
 ## 2. Enable filters for a game
 

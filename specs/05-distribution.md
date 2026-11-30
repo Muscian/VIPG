@@ -4,7 +4,11 @@ VisionDeck has two installation entry points for x86_64 SteamOS. Both prepare th
 
 ## Desktop Mode
 
-The **Install VisionDeck** launcher opens from Dolphin. It asks for confirmation, shows progress during downloads, and verifies the release package's SHA-256 checksum before extracting it. After starting the service, it offers a voice test and links to the installation guide. A failed setup shows the log path. Reopening the launcher retries setup. Decky Loader has its own installer.
+The **Install VisionDeck** launcher opens from Dolphin. It provides an **Update** button when a runtime is installed and resolves the current build from the launcher's GitHub release channel. It asks for confirmation, shows progress during downloads, and verifies the release package's SHA-256 checksum before extracting it. After starting the service, it offers a voice test and links to the installation guide. A failed setup shows the log path. Reopening the launcher retries setup. Decky Loader has its own installer.
+
+## Release channels
+
+Snapshot is a rolling GitHub prerelease published on pushes to `main`. Stable is a rolling GitHub release promoted manually. Each channel keeps its tag, uses commit-specific assets, and identifies its active build in the release notes. A replacement becomes active after its assets have been uploaded and verified. The installer verifies the runtime checksum from GitHub before applying the update. Missing or invalid release data leaves the current installation in place.
 
 ## Gaming Mode
 
@@ -19,6 +23,6 @@ The generated store tree puts the required files at the root for the Decky build
 | Desktop Mode on a fresh account | Confirm setup in Dolphin and hear the voice test without opening Konsole. Verify the dialogs with enlarged text in Plasma. |
 | Decky in Gaming Mode | With Decky Loader present, use the controller to set up VisionDeck and test the voice. |
 | Disconnect and reconnect the network | Show the error and log path. Once reconnected, retry setup and verify profiles are intact. |
-| Update an earlier installation | Keep profiles and launcher paths. Record the new version once the service responds. |
+| Update an earlier installation | Show **Update**, fetch the currently active build in the launcher's channel, and keep profiles and launcher paths. Record the new revision once the service responds. Reopening **Update** with the same healthy revision does not reinstall it. |
 | Vulkan game | Add the indicated launch option, restart the game, and verify a preset applies from the panel. |
 | Decky review | Test on SteamOS Preview because the package includes dynamically linked native libraries. Record maintainer tests on Stable and Beta as well. |
