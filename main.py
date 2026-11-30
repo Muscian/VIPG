@@ -73,7 +73,7 @@ class Plugin:
             ("POST", "/v1/cancel"),
         }
         if (method, path) not in allowed:
-            raise ValueError("Operación desconocida")
+            raise ValueError("Unknown operation")
 
         def send() -> dict:
             conn = UnixHTTPConnection("localhost", timeout=90 if path == "/v1/read" else 5)
@@ -87,7 +87,7 @@ class Plugin:
                 response = conn.getresponse()
                 return json.loads(response.read())
             except OSError as exc:
-                return {"error": f"No se pudo conectar con VisionDeck: {exc}"}
+                return {"error": f"Could not connect to VisionDeck: {exc}"}
             finally:
                 conn.close()
 

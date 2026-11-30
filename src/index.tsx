@@ -44,10 +44,10 @@ const setupStatus = callable<[], SetupStatus>("setup_status");
 const installRuntime = callable<[], void>("install_runtime");
 
 const presets: Record<string, string> = {
-  contrast: "Alto contraste",
-  magnifier: "Lupa de subtítulos",
-  edges: "Realce de bordes",
-  color: "Daltonismo",
+  contrast: "High contrast",
+  magnifier: "Subtitle magnifier",
+  edges: "Edge enhancement",
+  color: "Color vision correction",
 };
 const options = (labels: Record<string, string>) =>
   Object.entries(labels).map(([data, label]) => ({ data, label }));
@@ -60,10 +60,10 @@ function Rectangle({
   change: (r: Rect) => void;
 }) {
   const labels = {
-    x: "Izquierda",
-    y: "Arriba",
-    width: "Ancho",
-    height: "Alto",
+    x: "Left",
+    y: "Top",
+    width: "Width",
+    height: "Height",
   };
   return (
     <>
@@ -175,7 +175,7 @@ function Panel() {
         setNotice(
           "error" in result
             ? result.error
-            : ("text" in result && result.text) || "Sin texto detectado",
+            : ("text" in result && result.text) || "No text detected",
         );
     } catch (err) {
       if (alive.current) setNotice(String(err));
@@ -199,9 +199,9 @@ function Panel() {
     setTestingVoice(true);
     try {
       const result = await call("POST", "/v1/speak", {
-        text: "VisionDeck está listo. Estás escuchando la voz de prueba.",
+        text: "VisionDeck is ready. This is the test voice.",
       });
-      setNotice("error" in result ? result.error : "Prueba de voz enviada.");
+      setNotice("error" in result ? result.error : "Voice test queued.");
     } catch (error) {
       setNotice(String(error));
     } finally {
@@ -219,24 +219,24 @@ function Panel() {
           lineHeight: 1.4,
         }}
       >
-        <PanelSection title="Configurar VisionDeck">
+        <PanelSection title="Set up VisionDeck">
           <PanelSectionRow>
             <p role="status">
               {setup?.installing
-                ? "Preparando el lector, las voces y los filtros. Puede tardar unos minutos."
+                ? "Setting up the reader, speech models, and filters. This may take a few minutes."
                 : setup?.error ||
                   notice ||
                   (setup?.available
-                    ? "Conectá la Steam Deck a internet para preparar el lector, las voces y los filtros."
-                    : "Conectando con el servicio…")}
+                    ? "Connect your Steam Deck to the internet to set up the reader, speech models, and filters."
+                    : "Connecting to the service…")}
             </p>
           </PanelSectionRow>
           {setup?.available && !setup.installing && (
             <PanelSectionRow>
               <ButtonItem onClick={() => void install()}>
                 {setup.error || notice
-                  ? "Reintentar instalación"
-                  : "Preparar VisionDeck"}
+                  ? "Retry setup"
+                  : "Set up VisionDeck"}
               </ButtonItem>
             </PanelSectionRow>
           )}
@@ -262,41 +262,41 @@ function Panel() {
         lineHeight: 1.4,
       }}
     >
-      <PanelSection title="Lectura de pantalla">
+      <PanelSection title="Screen reader">
         <PanelSectionRow>
           <ButtonItem disabled={testingVoice} onClick={() => void testVoice()}>
-            Probar voz
+            Test voice
           </ButtonItem>
         </PanelSectionRow>
-        <p>Perfil {state.key}</p>
+        <p>Profile {state.key}</p>
         <PanelSectionRow>
           <ButtonItem disabled={reading} onClick={() => void read(false)}>
-            {reading ? "Leyendo…" : "Leer región ahora"}
+            {reading ? "Reading…" : "Read region now"}
           </ButtonItem>
         </PanelSectionRow>
         <PanelSectionRow>
           <ButtonItem disabled={reading} onClick={() => void read(true)}>
-            Leer pantalla completa
+            Read full screen
           </ButtonItem>
         </PanelSectionRow>
         <PanelSectionRow>
           <ToggleField
-            label="Leer subtítulos automáticamente"
+            label="Read subtitles automatically"
             checked={reader.continuous}
             onChange={(continuous) => patch({ reader: { continuous } })}
           />
         </PanelSectionRow>
         <PanelSectionRow>
           <DropdownItem
-            label="Idioma de voz"
-            rgOptions={options({ es: "Español", en: "Inglés" })}
+            label="Voice language"
+            rgOptions={options({ es: "Spanish", en: "English" })}
             selectedOption={reader.language}
             onChange={(o) => patch({ reader: { language: o.data } })}
           />
         </PanelSectionRow>
         <PanelSectionRow>
           <SliderField
-            label="Velocidad de voz"
+            label="Speech rate"
             min={0.5}
             max={2}
             step={0.1}
@@ -307,13 +307,13 @@ function Panel() {
         </PanelSectionRow>
         {notice && <p role="status">{notice}</p>}
       </PanelSection>
-      <PanelSection title="Filtros visuales">
+      <PanelSection title="Visual filters">
         {setup?.launch_options && (
           <PanelSectionRow>
             <ButtonItem onClick={() => setShowGuide(!showGuide)}>
               {showGuide
-                ? "Ocultar instrucciones"
-                : "Activar filtros en un juego"}
+                ? "Hide instructions"
+                : "Enable filters for a game"}
             </ButtonItem>
           </PanelSectionRow>
         )}
@@ -321,8 +321,7 @@ function Panel() {
           <PanelSectionRow>
             <div>
               <p>
-                En la biblioteca de Steam, abrí las propiedades del juego. En
-                General, agregá esta línea a Opciones de lanzamiento.
+                Open the game's properties in your Steam library. Under General, add this line to Launch Options.
               </p>
               <p style={{ overflowWrap: "anywhere" }}>
                 {setup?.launch_options}
@@ -332,17 +331,17 @@ function Panel() {
         )}
         <PanelSectionRow>
           <ToggleField
-            label="Activar filtros"
+            label="Enable filters"
             checked={visual.enabled}
             onChange={(enabled) => patch({ visual: { enabled } })}
           />
         </PanelSectionRow>
         <PanelSectionRow>
           <DropdownItem
-            label="Aplicar preset"
+            label="Apply preset"
             rgOptions={options(presets)}
             selectedOption={preset}
-            strDefaultLabel="Seleccionar"
+            strDefaultLabel="Select"
             onChange={(o) => {
               setPreset(o.data);
               save("POST", "/v1/preset", { key: state.key, name: o.data });
@@ -351,12 +350,12 @@ function Panel() {
         </PanelSectionRow>
         <PanelSectionRow>
           <DropdownItem
-            label="Corrección de color"
+            label="Color vision correction"
             rgOptions={options({
-              none: "Desactivada",
-              protanopia: "Protanopía",
-              deuteranopia: "Deuteranopía",
-              tritanopia: "Tritanopía",
+              none: "Off",
+              protanopia: "Protanopia",
+              deuteranopia: "Deuteranopia",
+              tritanopia: "Tritanopia",
             })}
             selectedOption={visual.color}
             onChange={(o) => patch({ visual: { color: o.data } })}
@@ -364,7 +363,7 @@ function Panel() {
         </PanelSectionRow>
         <PanelSectionRow>
           <ToggleField
-            label="Activar lupa"
+            label="Enable magnifier"
             checked={visual.magnifier.enabled}
             onChange={(enabled) =>
               patch({ visual: { magnifier: { enabled } } })
@@ -373,7 +372,7 @@ function Panel() {
         </PanelSectionRow>
         <PanelSectionRow>
           <SliderField
-            label="Aumento de lupa"
+            label="Magnifier zoom"
             min={1}
             max={6}
             step={0.1}
@@ -384,13 +383,13 @@ function Panel() {
           />
         </PanelSectionRow>
       </PanelSection>
-      <PanelSection title="Regiones de pantalla">
+      <PanelSection title="Screen regions">
         <PanelSectionRow>
           <DropdownItem
-            label="Editar región"
+            label="Edit region"
             rgOptions={options({
-              zone: "Zona dinámica 1",
-              reader: "Subtítulos (OCR)",
+              zone: "Dynamic zone 1",
+              reader: "Subtitles (OCR)",
             })}
             selectedOption={target}
             onChange={(o) => setTarget(o.data)}

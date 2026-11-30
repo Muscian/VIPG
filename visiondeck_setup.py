@@ -16,7 +16,7 @@ PAYLOAD = PLUGIN / "runtime.tar.gz"
 def user_environment() -> dict[str, str]:
     uid = os.getuid()
     if uid == 0:
-        raise RuntimeError("VisionDeck debe ejecutarse con la cuenta del jugador.")
+        raise RuntimeError("Run VisionDeck with your SteamOS user account.")
     home = pwd.getpwuid(uid).pw_dir
     runtime = f"/run/user/{uid}"
     env = {
@@ -50,7 +50,7 @@ def available_revision() -> str:
 def install() -> None:
     revision = available_revision()
     if not revision:
-        raise RuntimeError("El complemento no incluye el instalador de VisionDeck.")
+        raise RuntimeError("The plugin package is missing the VisionDeck installer.")
     env = user_environment()
     data = data_directory(env)
     data.mkdir(parents=True, exist_ok=True)
@@ -60,7 +60,7 @@ def install() -> None:
         archive.write_bytes(PAYLOAD.read_bytes())
         with archive.open("rb") as stream:
             if hashlib.file_digest(stream, "sha256").hexdigest() != revision:
-                raise RuntimeError("El paquete de VisionDeck está dañado.")
+                raise RuntimeError("The VisionDeck package failed its integrity check.")
         subprocess.run(["/usr/bin/tar", "-xzf", archive, "-C", scratch], env=env, check=True)
         with tempfile.NamedTemporaryFile(
             prefix="install-decky.", suffix=".log", dir=data, delete=False
@@ -70,5 +70,5 @@ def install() -> None:
                 env=env, stdout=log, stderr=subprocess.STDOUT,
             )
         if result.returncode:
-            raise RuntimeError(f"Revisá la conexión y el espacio disponible. Registro: {log.name}")
+            raise RuntimeError(f"Check your internet connection and available disk space. Log: {log.name}")
         Path(log.name).unlink()
