@@ -4,7 +4,7 @@ VisionDeck is an open-source alpha for players with low vision. Its author, Luca
 
 Players can magnify a region of a Vulkan game, enhance contrast and edges, or hear on-screen text without sending screenshots off the device. The plugin ships the user service and native libraries. On first run in Gaming Mode, it asks the player to prepare VisionDeck and downloads its Python dependencies and speech models. The setup keeps changes in the SteamOS user account.
 
-[Project and source](https://github.com/Muscian/VIPG) · [Plugin build and Steam Deck test steps](https://github.com/Muscian/VIPG/tree/67cb14ffce0c2bfb3a33c7c2a355fd94f7beb501)
+[Project and source](https://github.com/Muscian/VIPG) · [Plugin build and Steam Deck test steps](https://github.com/Muscian/VIPG/tree/c4bfff7e20ce1a12dbb6f629e530b818f2ac616b)
 
 ## Task Checklist
 
@@ -36,4 +36,4 @@ This draft was prepared with AI assistance. The maintainer's confirmations are p
 
 - [ ] Tested by a third party on SteamOS Preview update channel.
 
-The official Decky CLI compiled the package in Linux. Testing on Steam Deck is pending. With the plugin installed, open its panel in Gaming Mode, select **Preparar VisionDeck** and then **Probar voz**. Try reading a region containing visible text. To test filters, follow **Activar filtros en un juego**, restart a Vulkan game, and select **Alto contraste**.
+The official Decky CLI compiled the package in Linux. Testing on Steam Deck is pending. With the plugin installed, open its panel in Gaming Mode, select **Set up VisionDeck** and then **Test voice**. Try reading a region containing visible text. To test filters, follow **Enable filters for a game**, restart a Vulkan game, and select **High contrast**.

@@ -12,8 +12,8 @@ index c0180f6..a9f512d 100644
 +	branch = decky-store
 diff --git a/plugins/VisionDeck b/plugins/VisionDeck
 new file mode 160000
-index 0000000..67cb14f
+index 0000000..c4bfff7
 --- /dev/null
 +++ b/plugins/VisionDeck
 @@ -0,0 +1 @@
-+Subproject commit 67cb14ffce0c2bfb3a33c7c2a355fd94f7beb501
++Subproject commit c4bfff7e20ce1a12dbb6f629e530b818f2ac616b
