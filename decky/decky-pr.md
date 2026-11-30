@@ -1,10 +1,12 @@
 # Add VisionDeck to Plugin Store
 
-VisionDeck is an open-source alpha for players with low vision. Its author, Lucas Musciano, is a developer and gamer with a visual impairment who started the project to get back to playing his favorite games and share the tools with anyone who needs them.
+VisionDeck is an open-source alpha for players with low vision. Lucas Musciano, a developer and gamer with a visual impairment, started it to get back to playing his favorite games and share the tools with other players.
 
-Players can magnify a region of a Vulkan game, enhance contrast and edges, or hear on-screen text without sending screenshots off the device. The plugin ships the user service and native libraries. On first run in Gaming Mode, it asks the player to prepare VisionDeck and downloads its Python dependencies and speech models. The setup keeps changes in the SteamOS user account.
+VisionDeck can magnify part of a Vulkan game, increase contrast or enhance edges in a selected region, and read on-screen text aloud. OCR and speech run on the Deck. The first-run setup in Gaming Mode downloads Python dependencies and speech models and starts a user service. Visual filters can be enabled per game.
 
-[Project and source](https://github.com/Muscian/VIPG) · [Plugin build and Steam Deck test steps](https://github.com/Muscian/VIPG/tree/c4bfff7e20ce1a12dbb6f629e530b818f2ac616b)
+vibrantDeck adjusts display saturation, and Decky Translator uses screen OCR for translation. VisionDeck adds a regional magnifier and local spoken reading, with per-game screen regions and presets. [vibrantDeck](https://github.com/libvibrant/vibrantDeck) · [Decky Translator](https://github.com/cat-in-a-box/Decky-Translator)
+
+[Project source](https://github.com/Muscian/VIPG) · [Alpha test ZIP](https://github.com/Muscian/VIPG/releases/tag/v0.2.0-alpha.1) · [Pinned Decky build and test instructions](https://github.com/Muscian/VIPG/tree/84522e966c8df81c4d125225bde1e8819319fc3b)
 
 ## Task Checklist
 
@@ -14,26 +16,28 @@ Players can magnify a region of a Vulkan game, enhance contrast and edges, or he
 - [ ] I have abided by the licenses of the libraries I am utilizing, including attaching license notices where appropriate.
 - [ ] Generative AI was NOT used to write a majority of the code I am submitting.
 
-This draft was prepared with AI assistance. The maintainer's confirmations are pending.
+The archive includes VisionDeck's MIT license, the LGPL 2.1 license for the bundled Decky API, and notices for the native libraries. Codex assisted with the distribution work and this draft. The maintainer's attestations are pending. [Third-party notices](https://github.com/Muscian/VIPG/blob/main/docs/THIRD_PARTY.md)
 
 ### Plugin
 
 - [ ] I have verified that my plugin works properly on the Stable and Beta update channels of SteamOS.
-- [ ] I have verified my plugin is unique or provides more/alternative functionality to a plugin already on the store.
+- [x] I have verified my plugin is unique or provides more/alternative functionality to a plugin already on the store.
 
 ### Backend
 
-- **Yes** — The plugin and user service are written in Python. The runtime also contains native Vulkan and PipeWire components.
-- **Yes** — The modified vkBasalt layer and PipeWire capture library have dynamically linked dependencies.
-- **No** — The custom libraries are dynamically linked.
+- **No** — The Decky bridge and user service are both Python.
+- **Yes** — The vkBasalt layer and PipeWire capture library have dynamically linked dependencies.
+- **No** — VisionDeck's custom native libraries are dynamically linked.
 
 ### Community
 
-- [ ] I have tested and left feedback on two other pull requests for new or updating plugins.
+- [ ] I have tested and left feedback on two other [pull requests][pulls] for new or updating plugins.
 - [ ] I have commented links to my testing report in this PR.
 
 ## Testing
 
 - [ ] Tested by a third party on SteamOS Preview update channel.
 
-The official Decky CLI compiled the package in Linux. Testing on Steam Deck is pending. With the plugin installed, open its panel in Gaming Mode, select **Set up VisionDeck** and then **Test voice**. Try reading a region containing visible text. To test filters, follow **Enable filters for a game**, restart a Vulkan game, and select **High contrast**.
+The official Decky CLI built the ZIP and all 17 repository tests passed on Linux. On SteamOS Preview, install the ZIP, open VisionDeck in Gaming Mode, and select **Set up VisionDeck**. Select **Test voice**, read a text region, and navigate the panel with the D-pad. For visual filters, follow **Enable filters for a game**, restart a Vulkan game, and try **High contrast**. Reopen the game to confirm the profile is preserved.
+
+[pulls]: https://github.com/SteamDeckHomebrew/decky-plugin-database/pulls
