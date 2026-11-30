@@ -1,0 +1,102 @@
+import asyncio
+import base64
+import io
+from pathlib import Path
+from unittest.mock import AsyncMock, Mock
+
+import pytest
+from aiohttp.test_utils import TestClient, TestServer
+from PIL import Image
+from visiondeck_core import ProfileStore
+from visiondeck_daemon.runtime import Runtime
+from visiondeck_daemon.server import applications
+
+
+@pytest.fixture
+def rt(tmp_path: Path) -> Runtime:
+    capture = AsyncMock()
+    capture.capture.return_value = Image.new("RGB", (80, 30), "white")
+    ocr = Mock()
+    ocr.recognize.return_value = "Continuar"
+    context = Mock()
+    context.current.return_value = "steam-22"
+    context.hotkey.return_value = False
+    return Runtime(ProfileStore(tmp_path), Mock(), capture, ocr, AsyncMock(), context)
+
+
+async def test_continuous_skips_ocr_manual_repeats(rt: Runtime) -> None:
+    assert (await rt.read(False))["status"] == "queued"
+    assert (await rt.read(False))["status"] == "unchanged"
+    assert rt.ocr.recognize.call_count == 1
+    assert (await rt.read(True))["text"] == "Continuar"
+    assert rt.speech.speak.await_count == 2
+
+
+async def test_context_switch_discards_inflight_ocr(rt: Runtime) -> None:
+    entered, release = asyncio.Event(), asyncio.Event()
+
+    async def slow_capture(region: object) -> Image.Image:
+        entered.set()
+        await release.wait()
+        return Image.new("RGB", (8, 8))
+
+    rt.capture.capture.side_effect = slow_capture
+    old = asyncio.create_task(rt.read())
+    await entered.wait()
+    await rt.select("exe-other")
+    release.set()
+    assert (await old)["status"] == "superseded"
+    rt.speech.speak.assert_not_awaited()
+
+
+async def test_ipc_and_ws(rt: Runtime) -> None:
+    api, _ = applications(rt)
+    async with TestClient(TestServer(api)) as c:
+        ws = await c.ws_connect("/v1/events")
+        assert (await ws.receive_json())["key"] == "global"
+        res = await c.put("/v1/context", json={"key": "auto"})
+        assert (await res.json())["key"] == "steam-22"
+        assert (await ws.receive_json())["type"] == "state"
+        res = await c.patch("/v1/profile", json={"key": "global", "patch": {}})
+        assert res.status == 409
+        res = await c.patch(
+            "/v1/profile",
+            json={"key": "steam-22", "patch": {"reader": {"interval_ms": 5}}},
+        )
+        assert res.status == 400
+        res = await c.post("/v1/preset", json={"key": "steam-22", "name": "magnifier"})
+        assert (await res.json())["profile"]["visual"]["magnifier"]["enabled"]
+        res = await c.post("/v1/read", json={"full": True})
+        assert (await res.json())["text"] == "Continuar"
+        assert rt.capture.capture.await_args.args[0].width == 1
+        rt.capture.capture.side_effect = RuntimeError("No hay sesión gráfica")
+        assert (await c.post("/v1/read", json={})).status == 503
+        assert (await c.post("/v1/speak", json={"text": "Hola"})).status == 200
+        assert (await c.post("/v1/cancel", json={})).status == 200
+        await ws.close()
+
+
+async def test_retroarch_local_image_only(rt: Runtime) -> None:
+    _, app = applications(rt)
+    buf = io.BytesIO()
+    Image.new("RGB", (12, 12)).save(buf, format="PNG")
+    data = {"image": base64.b64encode(buf.getvalue()).decode()}
+    async with TestClient(TestServer(app)) as c:
+        assert (await c.get("/v1/state")).status == 404
+        assert (await c.post("/retroarch", json={"image": "??"})).status == 400
+        assert (
+            await c.post(
+                "/retroarch", json=data, headers={"Origin": "http://example.test"}
+            )
+        ).status == 403
+        assert (await (await c.post("/retroarch", json=data)).json()) == {
+            "text": "Continuar"
+        }
+        rt.capture.capture.assert_not_awaited()
+
+
+async def test_idle_monitor_never_captures(rt: Runtime) -> None:
+    rt.start()
+    await asyncio.sleep(0.03)
+    await rt.close()
+    rt.capture.capture.assert_not_awaited()

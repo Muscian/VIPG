@@ -1,0 +1,16 @@
+[Unit]
+Description=VisionDeck accessibility daemon
+After=pipewire.service
+
+[Service]
+Type=simple
+ExecStart="@DAEMON@"
+EnvironmentFile=-%h/.config/visiondeck/session.env
+Environment=OMP_NUM_THREADS=2
+Environment=OPENBLAS_NUM_THREADS=1
+Restart=on-failure
+RestartSec=3
+UMask=0077
+
+[Install]
+WantedBy=default.target

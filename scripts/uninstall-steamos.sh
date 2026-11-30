@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $EUID != 0 ]] || { echo "Ejecuta como usuario de SteamOS." >&2; exit 1; }
+data=${XDG_DATA_HOME:-$HOME/.local/share}/visiondeck
+config=${XDG_CONFIG_HOME:-$HOME/.config}
+plugin=$HOME/homebrew/plugins/VisionDeck
+if [[ -d $data ]]; then
+    exec 9>"$data/install.lock"
+    flock -x 9
+fi
+if [[ -f $config/systemd/user/visiondeck-daemon.service ]]; then
+    systemctl --user disable --now visiondeck-daemon.service
+    rm -f "$config/systemd/user/visiondeck-daemon.service"
+    systemctl --user daemon-reload
+fi
+if [[ -L $config/vkBasalt/vkBasalt.conf && $(readlink "$config/vkBasalt/vkBasalt.conf") == visiondeck.conf ]]; then
+    rm "$config/vkBasalt/vkBasalt.conf"
+fi
+rm -f "$config/vkBasalt"/visiondeck.{conf,bin} "$config/visiondeck/retroarch.cfg"
+rm -f "${data%/visiondeck}/vulkan/implicit_layer.d"/visiondeck-{i686,x86_64}.json
+if [[ -d $plugin && -f $plugin/.visiondeck-managed && ! -L $plugin && -w $HOME/homebrew/plugins ]]; then
+    rm -rf -- "$plugin"
+elif [[ -d $plugin ]]; then
+    echo "Retira VisionDeck desde los ajustes de Decky."
+fi
+if [[ -d $data && ! -L $data ]]; then
+    rm -rf -- "$data"/{tools,native,voices,ocr,venv,python,cache,shaders}
+    rm -f -- "$data"/{VisionDeck.zip,launch,emudeck,LICENSE,install.lock}
+    rmdir --ignore-fail-on-non-empty "$data"
+fi
+echo "Desinstalado. Perfiles conservados en $config/visiondeck/profiles."

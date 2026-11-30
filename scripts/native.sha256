@@ -1,0 +1,3 @@
+be2915d57ff16a5565b9c49ee249bbdc6876e443ff7a1df31491247200447a1b  adapters/visual-vkbasalt/native/i686/libvisiondeck_vkbasalt.so
+6251adae2f277e1687733e65607fe9500460a42fab7c7c7a4cf72b2b93065447  adapters/visual-vkbasalt/native/x86_64/libvisiondeck_vkbasalt.so
+64b882e7d05f785e711b898c698d6dfd5bb09eeef1b7c2ba0dfe8e86d9b8f5fb  adapters/capture-pipewire/native/libvisiondeck_capture.so

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" role="img" aria-labelledby="title desc">
+<title id="title">Subtítulos y lupa en una pantalla</title>
+<desc id="desc">El recuadro de abajo identifica la región que lee el OCR. Arriba aparece una copia ampliada en la lupa.</desc>
+<rect x="3" y="3" width="714" height="294" rx="14" fill="#18212a" stroke="#a1b6ca" stroke-width="5"/>
+<rect x="50" y="28" width="620" height="88" rx="4" fill="#070b0c" stroke="#fff" stroke-width="5"/>
+<g text-anchor="middle" font-family="sans-serif" fill="white">
+<text x="360" y="84" font-size="38">Abre la puerta</text>
+<text x="360" y="153" fill="#d9eafa" font-size="22">Lupa · región de destino</text>
+<text x="360" y="210" fill="#fff09c" font-size="20">Subtítulos · región de origen y ROI de lectura</text>
+<rect x="154" y="225" width="412" height="47" fill="#080b10" stroke="#ffe37b" stroke-width="3"/>
+<text x="360" y="256" font-size="24">Abre la puerta</text></g></svg>

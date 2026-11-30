@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $# -gt 0 ]] || { echo "Uso: launch juego [argumentos…]" >&2; exit 2; }
+config=${XDG_CONFIG_HOME:-$HOME/.config}
+export ENABLE_VKBASALT=1 DISABLE_VKBASALT=1
+export VKBASALT_CONFIG_FILE="$config/vkBasalt/visiondeck.conf" VISIONDECK_UNIFORMS="$config/vkBasalt/visiondeck.bin"
+exec "$@"
