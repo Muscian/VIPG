@@ -1,0 +1,229 @@
+{
+  "$defs": {
+    "Magnifier": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "source": {
+          "$ref": "#/$defs/ScreenRegion"
+        },
+        "destination": {
+          "$ref": "#/$defs/ScreenRegion"
+        },
+        "zoom": {
+          "default": 1.5,
+          "maximum": 6,
+          "minimum": 1,
+          "title": "Zoom",
+          "type": "number"
+        }
+      },
+      "title": "Magnifier",
+      "type": "object"
+    },
+    "ScreenReaderConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "roi": {
+          "$ref": "#/$defs/ScreenRegion"
+        },
+        "continuous": {
+          "default": false,
+          "title": "Continuous",
+          "type": "boolean"
+        },
+        "interval_ms": {
+          "default": 750,
+          "maximum": 5000,
+          "minimum": 250,
+          "title": "Interval Ms",
+          "type": "integer"
+        },
+        "language": {
+          "default": "es",
+          "enum": [
+            "es",
+            "en"
+          ],
+          "title": "Language",
+          "type": "string"
+        },
+        "rate": {
+          "default": 1,
+          "maximum": 2,
+          "minimum": 0.5,
+          "title": "Rate",
+          "type": "number"
+        }
+      },
+      "title": "ScreenReaderConfig",
+      "type": "object"
+    },
+    "ScreenRegion": {
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Y",
+          "type": "number"
+        },
+        "width": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "title": "Width",
+          "type": "number"
+        },
+        "height": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "title": "Height",
+          "type": "number"
+        }
+      },
+      "title": "ScreenRegion",
+      "type": "object"
+    },
+    "VisualFilterConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "contrast": {
+          "default": 1,
+          "maximum": 3,
+          "minimum": 0,
+          "title": "Contrast",
+          "type": "number"
+        },
+        "saturation": {
+          "default": 1,
+          "maximum": 3,
+          "minimum": 0,
+          "title": "Saturation",
+          "type": "number"
+        },
+        "invert": {
+          "default": false,
+          "title": "Invert",
+          "type": "boolean"
+        },
+        "edges": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Edges",
+          "type": "number"
+        },
+        "kernel": {
+          "default": "sobel",
+          "enum": [
+            "sobel",
+            "laplacian"
+          ],
+          "title": "Kernel",
+          "type": "string"
+        },
+        "color": {
+          "default": "none",
+          "enum": [
+            "none",
+            "protanopia",
+            "deuteranopia",
+            "tritanopia"
+          ],
+          "title": "Color",
+          "type": "string"
+        },
+        "outside_dim": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Outside Dim",
+          "type": "number"
+        },
+        "zones": {
+          "items": {
+            "$ref": "#/$defs/Zone"
+          },
+          "maxItems": 3,
+          "title": "Zones",
+          "type": "array"
+        },
+        "magnifier": {
+          "$ref": "#/$defs/Magnifier"
+        }
+      },
+      "title": "VisualFilterConfig",
+      "type": "object"
+    },
+    "Zone": {
+      "additionalProperties": false,
+      "properties": {
+        "region": {
+          "$ref": "#/$defs/ScreenRegion"
+        },
+        "contrast": {
+          "default": 1,
+          "maximum": 3,
+          "minimum": 0,
+          "title": "Contrast",
+          "type": "number"
+        },
+        "saturation": {
+          "default": 1,
+          "maximum": 3,
+          "minimum": 0,
+          "title": "Saturation",
+          "type": "number"
+        },
+        "invert": {
+          "default": false,
+          "title": "Invert",
+          "type": "boolean"
+        }
+      },
+      "title": "Zone",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "visual": {
+      "$ref": "#/$defs/VisualFilterConfig"
+    },
+    "reader": {
+      "$ref": "#/$defs/ScreenReaderConfig"
+    }
+  },
+  "title": "ProfileOverride",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Sobreescritura parcial por juego o global; se valida el resultado tras la fusión. Las listas sustituyen el valor heredado.",
+  "required": [
+    "schema_version"
+  ]
+}
