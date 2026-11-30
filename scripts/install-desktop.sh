@@ -28,6 +28,12 @@ fi
 
 umask 077
 mkdir -p "$data"
+exec 8>"$data/desktop-install.lock"
+if ! flock -n 8; then
+    kdialog --title "$title" --msgbox "VisionDeck is already setting up in another window."
+    exit 0
+fi
+
 scratch=$(mktemp -d)
 log=$(mktemp "$data/install-desktop.XXXXXXXX.log")
 qdbus=$(command -v qdbus6 || command -v qdbus || true)
@@ -133,6 +139,7 @@ install() {
 }
 
 if install "$1" "$2" >"$log" 2>&1; then
+    flock -u 8
     close_progress
     rm -f -- "$log"
     result="VisionDeck is installed"
@@ -152,6 +159,7 @@ if install "$1" "$2" >"$log" 2>&1; then
     fi
 else
     status=$?
+    flock -u 8
     close_progress
     case $status in
         3)

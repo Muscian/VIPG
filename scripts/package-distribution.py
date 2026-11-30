@@ -57,11 +57,14 @@ def add_runtime(archive: tarfile.TarFile) -> None:
 def desktop_launcher(url: str, revision: str, channel: str) -> str:
     source = (ROOT / "scripts/install-desktop.sh").read_bytes()
     bootstrap = base64.b64encode(source).decode("ascii")
+    name = "Install VisionDeck"
+    if channel != "versioned":
+        name += f" ({channel.title()})"
     # Desktop Entry Exec does not support multi-line shell scripts.
     return f"""#!/usr/bin/env xdg-open
 [Desktop Entry]
 Type=Application
-Name=Install VisionDeck
+Name={name}
 Comment=Install VisionDeck on Steam Deck
 Icon=preferences-desktop-accessibility
 Terminal=false
