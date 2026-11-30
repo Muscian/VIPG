@@ -18,6 +18,7 @@ mkdir -p "$data/venv/bin"
 printf '#!/bin/sh\nexit 0\n' > "$data/venv/bin/visiondeck"
 chmod +x "$data/venv/bin/visiondeck"
 printf '%s\n' "$1" > "$data/revision"
+cp "$(dirname "$0")/../docs/install-guide.html" "$data/install-guide.html"
 """
 
 
@@ -34,6 +35,7 @@ def desktop(tmp_path):
 printf '%s\n' "$*" >> "$VD_DIALOGS"
 case " $* " in
     *' --yes-label Install '*|*' --yes-label Update '*) exit 0 ;;
+    *' --yes-label Open guide '*) test "${VD_OPEN_GUIDE:-}" = yes ;;
     *' --yesno '*|*' --progressbar '*) exit 1 ;;
 esac
 """)
@@ -59,6 +61,7 @@ case "$url" in
 esac
 """)
     executable(bin_dir / "sleep", "#!/bin/sh\nexit 0\n")
+    executable(bin_dir / "xdg-open", '#!/bin/sh\nprintf "%s\\n" "$1" >> "$VD_OPENED"\n')
     env = dict(
         os.environ,
         HOME=str(tmp_path),
@@ -66,6 +69,7 @@ esac
         XDG_DATA_HOME=str(tmp_path / "data"),
         VD_DIALOGS=str(tmp_path / "dialogs"),
         VD_REQUESTS=str(tmp_path / "requests"),
+        VD_OPENED=str(tmp_path / "opened"),
         VD_RELEASE=str(tmp_path / "release.json"),
         VD_RUNTIME=str(tmp_path / "runtime.tar.gz"),
     )
@@ -89,6 +93,10 @@ def release(env, build, *, channel="snapshot", digest=None):
         entry = tarfile.TarInfo("scripts/setup-steamos.sh")
         entry.size = len(source)
         archive.addfile(entry, io.BytesIO(source))
+        guide = b"<html><body>Use VisionDeck in a game</body></html>"
+        entry = tarfile.TarInfo("docs/install-guide.html")
+        entry.size = len(guide)
+        archive.addfile(entry, io.BytesIO(guide))
     sha = hashlib.sha256(runtime.read_bytes()).hexdigest()
     name = f"VisionDeck-SteamOS-{build}.tar.gz"
     url = f"{REPOSITORY}/releases/download/{channel}/{name}"
@@ -159,3 +167,14 @@ def test_update_checks_stable_without_falling_back_to_snapshot(desktop, tmp_path
     assert launch("stable").returncode == 0
     assert Path(env["XDG_DATA_HOME"], "visiondeck/revision").read_text().strip() == stable
     assert (tmp_path / "requests").read_text().endswith(stable_url + "\n")
+
+
+def test_opens_the_local_guide_after_installation_and_when_up_to_date(desktop):
+    env, launch = desktop
+    env["VD_OPEN_GUIDE"] = "yes"
+    release(env, "0123456789ab")
+    assert launch().returncode == 0
+    assert launch().returncode == 0
+    guide = Path(env["XDG_DATA_HOME"]) / "visiondeck/install-guide.html"
+    assert "Use VisionDeck in a game" in guide.read_text()
+    assert Path(env["VD_OPENED"]).read_text().splitlines() == [str(guide), str(guide)]

@@ -14,10 +14,11 @@ Each channel keeps the same release page. The workflow builds and checks a repla
 Run from the repository root with Python 3.12 and Node.js installed.
 
 ```bash
+python3 -m pip install -e '.[distribution]'
 python3 scripts/package-distribution.py build/distribution
 ```
 
-Choose a new destination directory. The `release` directory contains three files.
+Choose a new destination directory. The build renders the installation guide as a dark HTML page and includes it in the runtime package. The `release` directory contains three files.
 
 | File | Purpose |
 |---|---|

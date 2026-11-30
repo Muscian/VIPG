@@ -11,6 +11,8 @@ import subprocess
 import tarfile
 from pathlib import Path
 
+import markdown
+
 ROOT = Path(__file__).resolve().parent.parent
 PANEL = ROOT / "adapters/ui-decky"
 
@@ -38,6 +40,28 @@ RUNTIME = [
     "scripts/visiondeck-daemon.service",
     "docs/THIRD_PARTY.md",
 ]
+
+
+def installation_guide() -> bytes:
+    docs = ROOT / "docs"
+    css = (docs / "install-guide.css").read_text(encoding="utf-8")
+    diagram = base64.b64encode((docs / "regions.svg").read_bytes()).decode("ascii")
+    source = (docs / "INSTALLATION_STEAM_DECK.md").read_text(encoding="utf-8")
+    source = source.replace("(regions.svg)", f"(data:image/svg+xml;base64,{diagram})")
+    body = markdown.markdown(source, extensions=["fenced_code", "tables", "toc"])
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VisionDeck on Steam Deck</title>
+<style>{css}</style>
+</head>
+<body>
+<main>{body}</main>
+</body>
+</html>
+""".encode("utf-8")
 
 
 def add_runtime(archive: tarfile.TarFile) -> None:
@@ -87,6 +111,10 @@ def main() -> None:
         with gzip.GzipFile(filename="", fileobj=file, mode="wb", mtime=0) as compressed:
             with tarfile.open(fileobj=compressed, mode="w") as archive:
                 add_runtime(archive)
+                guide = installation_guide()
+                guide_entry = tarfile.TarInfo("docs/install-guide.html")
+                guide_entry.size = len(guide)
+                archive.addfile(guide_entry, io.BytesIO(guide))
                 if args.channel != "versioned":
                     commit = subprocess.check_output(
                         ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True,

@@ -2,7 +2,9 @@
 
 VisionDeck is an open-source alpha. The first installation needs internet access to download Python dependencies, OCR models, and voices.
 
-## 1. Install VisionDeck
+Already installed and tested the voice? [Use VisionDeck in a game](#use-visiondeck-in-a-game).
+
+## Install VisionDeck
 
 ### Desktop Mode
 
@@ -16,35 +18,46 @@ Keep the launcher and reopen it when you want an update. Once VisionDeck is inst
 
 ### Gaming Mode with Decky
 
-Download the **VisionDeck-Decky** ZIP and use **Install plugin from ZIP** in Decky's developer settings. Open **… → Decky → VisionDeck** and select **Set up VisionDeck**. Once setup finishes, select **Test voice**. The store listing requires Decky's approval. [GitHub Releases](https://github.com/Muscian/VIPG/releases)
+1. Download the **VisionDeck-Decky** ZIP from the same release as your runtime. Keep the file zipped. [GitHub Releases](https://github.com/Muscian/VIPG/releases)
+2. In Gaming Mode, open **… → Decky → Settings**. Enable **Developer mode** in **General**. In **Developer → Third-Party Plugins**, select **Browse** under **Install Plugin from ZIP File** and choose the downloaded ZIP.
+3. Open **… → Decky → VisionDeck**. Select **Set up VisionDeck** if prompted. Once setup finishes, select **Test voice**.
+
+The store listing requires Decky's approval.
 
 Both methods keep your profiles when you update. If you installed the panel from a release ZIP, use the ZIP from the same build when updating the panel. If setup fails, check your connection and available disk space, then try again.
 
-## 2. Enable filters for a game
+## Use VisionDeck in a game
+
+### Read the screen
+
+1. Start a game and pause on a menu or dialogue with visible text.
+2. Press **…** on the Steam Deck and open **Decky → VisionDeck**. Choose **Read full screen** to hear the text. Screen reading can be used without adding any Steam launch options.
+3. To focus on subtitles, open **Screen regions → Subtitles (OCR)** and adjust the rectangle to cover the subtitle area. Choose **Read region now** to check the region, or turn on **Read subtitles automatically**. The panel also lets you set the voice language and speech rate.
+
+To read with the menu closed, open **Game → Controller → Edit Layout → Back Grips**, bind **Keyboard → F8** to L4 or R4, and save the layout. **Read subtitles automatically** samples the region every 750 ms by default.
+
+### Enable visual filters
+
+1. Close the game. In the Steam library, open **Game → ⚙ → Properties → General → Launch Options**.
+2. Enter the line shown under **Visual filters → Enable filters for a game** in VisionDeck. For a standard Steam Deck account, the line is:
 
 ```text
-Library → Game → ⚙ → Properties → General → Launch Options
+"/home/deck/.local/share/visiondeck/launch" %command%
 ```
 
-```text
-ENABLE_VKBASALT=1 "/home/deck/.local/share/visiondeck/launch" %command%
-```
+3. Start the game again. Open **… → Decky → VisionDeck** and choose **Visual filters → Apply preset → High contrast**. You can also try **Subtitle magnifier**, **Edge enhancement**, or **Color vision correction**.
 
-The launcher selects the VisionDeck configuration and disables the system vkBasalt layer for that process. If you have a fresh installation without another vkBasalt layer or configuration, `ENABLE_VKBASALT=1 %command%` also works. If the game already has launch options, keep its arguments and use `%command%` once. With Proton, use the standard Vulkan path through DXVK for Direct3D 9–11 and VKD3D-Proton for Direct3D 12. Filters require the game to present through Vulkan.
+Keep any existing launch arguments and use `%command%` once. The launcher selects the VisionDeck configuration and disables the system vkBasalt layer for that process. Filters require a Vulkan renderer. Proton can use DXVK for Direct3D 9–11 or VKD3D-Proton for Direct3D 12.
 
-**Anti-cheat.** Check whether the game allows post-processing layers before enabling them. Remove the launch option to play with the layer off. The reader uses whichever capture backend the session supports.
+**Anti-cheat.** Check whether the game allows post-processing layers before enabling them. Remove the launch option to play with the layer off.
 
-## 3. Adjust the profile with your controller
+### Adjust your game profile
 
-Open **… → Decky → VisionDeck** while the game is in the foreground. Check the **Profile steam-…** line. Under **Apply preset**, choose *High contrast*, *Subtitle magnifier*, *Edge enhancement*, or *Color vision correction*. You can choose correction for protanopia, deuteranopia, or tritanopia. Settings are saved to the profile shown in the panel.
+Check that the panel shows **Profile steam-…** for the active title. Changes are saved to the profile shown in the panel. Under **Screen regions**, select **Dynamic zone 1** to change the first local filter. Move a full-width region by reducing its width first. Percentages are relative to the upper-left corner. The magnifier has independent source and destination rectangles that you can also adjust from the CLI.
 
 ![A subtitle region at the bottom of the screen and a bordered magnified copy above it](regions.svg)
 
-Under **Screen regions**, choose **Subtitles (OCR)** to change the region the reader recognizes, or **Dynamic zone 1** to change the first local filter. Percentages are relative to the upper-left corner. To move a region that spans the entire width, reduce its width first. The magnifier has independent source and destination rectangles that you can also adjust from the CLI.
-
-**Read region now** and **Read full screen** run OCR immediately. To read with the menu closed, open **Game → Controller → Edit Layout → Back Grips**, bind **Keyboard → F8** to L4 or R4, and save the layout. **Read subtitles automatically** samples the region every 750 ms by default. Use the panel to choose the voice language and speech rate.
-
-## 4. Use the CLI
+## Use the CLI
 
 ```bash
 VD="$HOME/.local/share/visiondeck/venv/bin/visiondeck"
@@ -61,7 +74,7 @@ VD="$HOME/.local/share/visiondeck/venv/bin/visiondeck"
 
 To configure a game outside a session, select it with `"$VD" context steam-123` or `"$VD" context exe-retroarch`. Make your changes, then return to automatic selection with `"$VD" context auto`. The profile file appears after the first change. If zones overlap, the first zone in the list takes priority. Edge intensity ranges from 0 to 1, and the available kernels are `sobel` and `laplacian`.
 
-## 5. EmuDeck and RetroArch
+## EmuDeck and RetroArch
 
 For a standalone Vulkan emulator, add the launch option to the Steam shortcut created by Steam ROM Manager. To use the RetroArch preset, select the **vulkan** video driver, save, and restart RetroArch. Generate the extra configuration.
 
