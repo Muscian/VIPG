@@ -25,7 +25,7 @@ elif [[ -d $plugin ]]; then
 fi
 if [[ -d $data && ! -L $data ]]; then
     rm -rf -- "$data"/{tools,native,voices,ocr,venv,python,cache,shaders,environments}
-    rm -f -- "$data"/{VisionDeck.zip,launch,emudeck,LICENSE,revision,venv.next}
+    rm -f -- "$data"/{VisionDeck.zip,launch,emudeck,LICENSE,revision,venv.next,install-guide.html}
     rmdir --ignore-fail-on-non-empty "$data"
 fi
 echo "VisionDeck was removed. Your profiles are still in $config/visiondeck/profiles."

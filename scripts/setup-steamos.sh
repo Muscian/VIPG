@@ -49,6 +49,9 @@ install -m755 "$repo/adapters/capture-pipewire/native/libvisiondeck_capture.so" 
 install -m755 "$repo/scripts/launch" "$data/launch"
 install -m755 "$repo/scripts/emudeck.sh" "$data/emudeck"
 install -m644 "$repo/LICENSE" "$data/LICENSE"
+if [[ -f $repo/docs/install-guide.html ]]; then
+    install -m644 "$repo/docs/install-guide.html" "$scratch/install-guide.html"
+fi
 "$py" "$repo/scripts/configure.py"
 if [[ ! -e $config/vkBasalt/vkBasalt.conf && ! -L $config/vkBasalt/vkBasalt.conf ]]; then
     ln -s visiondeck.conf "$config/vkBasalt/vkBasalt.conf"
@@ -69,6 +72,9 @@ if systemctl --user daemon-reload && systemctl --user enable --now "$service" &&
    systemctl --user restart "$service"; then
     for attempt in {1..15}; do
         if timeout 2 "$data/venv/bin/visiondeck" health 2>"$scratch/health.err"; then
+            if [[ -f $scratch/install-guide.html ]]; then
+                mv -Tf "$scratch/install-guide.html" "$data/install-guide.html"
+            fi
             printf '%s\n' "$revision" > "$scratch/revision"
             mv -Tf "$scratch/revision" "$data/revision"
             if [[ $previous == "$data/environments/"* ]]; then

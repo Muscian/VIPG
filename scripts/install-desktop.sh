@@ -138,6 +138,18 @@ install() {
     fi
 }
 
+offer_guide() {
+    if kdialog --title "$title" --yes-label "Open guide" --no-label "Close" \
+        --yesno "<h2>$1</h2><p>Open the guide to read game text and enable visual filters.</p>"; then
+        local guide="$data/install-guide.html"
+        if [[ -r $guide ]]; then
+            xdg-open "$guide"
+        else
+            xdg-open https://github.com/Muscian/VIPG/blob/main/docs/INSTALLATION_STEAM_DECK.md
+        fi
+    fi
+}
+
 if install "$1" "$2" >"$log" 2>&1; then
     flock -u 8
     close_progress
@@ -153,10 +165,7 @@ if install "$1" "$2" >"$log" 2>&1; then
             break
         fi
     done
-    if kdialog --title "$title" --yes-label "Open guide" --no-label "Close" \
-        --yesno '<h2>Use VisionDeck in a game</h2><p>The guide shows how to open the panel with your controller and enable filters.</p>'; then
-        xdg-open https://github.com/Muscian/VIPG/blob/main/docs/INSTALLATION_STEAM_DECK.md
-    fi
+    offer_guide "Use VisionDeck in a game"
 else
     status=$?
     flock -u 8
@@ -164,7 +173,7 @@ else
     case $status in
         3)
             rm -f -- "$log"
-            kdialog --title "$title" --msgbox "VisionDeck is already up to date on $label."
+            offer_guide "VisionDeck is already up to date on $label."
             ;;
         4)
             rm -f -- "$log"
