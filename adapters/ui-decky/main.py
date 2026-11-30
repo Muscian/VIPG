@@ -50,10 +50,18 @@ class Plugin:
         def status() -> dict[str, Any]:
             data = data_directory(user_environment())
             stamp = data / "revision"
+            installed = stamp.read_text().strip() if stamp.is_file() else ""
+            owner = data / "runtime-owner"
+            managed_by_decky = owner.is_file() and owner.read_text().strip() == "decky"
+            external_runtime = not managed_by_decky and (
+                stamp.is_file() or (data / "venv/bin/visiondeck").is_file()
+            )
+            matches_package = installed == revision
             launcher = str(data / "launch").replace("\\", "\\\\").replace('"', '\\"')
             return {
-                "available": True,
-                "current": stamp.is_file() and stamp.read_text().strip() == revision,
+                "available": not external_runtime or matches_package,
+                # The panel uses the installed service's v1 API across desktop updates.
+                "current": external_runtime or matches_package,
                 "error": self._install_error,
                 "launch_options": f'"{launcher}" %command%',
             }

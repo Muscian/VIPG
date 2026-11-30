@@ -66,7 +66,12 @@ def install() -> None:
             prefix="install-decky.", suffix=".log", dir=data, delete=False
         ) as log:
             result = subprocess.run(
-                ["/usr/bin/bash", Path(scratch) / "scripts/setup-steamos.sh", revision],
+                [
+                    "/usr/bin/bash",
+                    Path(scratch) / "scripts/setup-steamos.sh",
+                    revision,
+                    "--decky",
+                ],
                 env=env, stdout=log, stderr=subprocess.STDOUT,
             )
         if result.returncode:

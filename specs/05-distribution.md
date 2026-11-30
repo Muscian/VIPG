@@ -8,11 +8,13 @@ The **Install VisionDeck** launcher opens from Dolphin. It provides an **Update*
 
 ## Release channels
 
-Snapshot is a rolling GitHub prerelease published on pushes to `main`. Stable is a rolling GitHub release promoted manually. Each channel keeps its tag, uses commit-specific assets, and identifies its active build in the release notes. A replacement becomes active after its assets have been uploaded and verified. The installer verifies the runtime checksum from GitHub before applying the update. Missing or invalid release data leaves the current installation in place.
+Snapshot is a rolling GitHub prerelease published on pushes to `main`. Stable is a rolling GitHub release promoted manually. Each channel keeps its tag, uses commit-specific assets, and identifies its active build in the release notes. A replacement becomes active after its assets have been uploaded and verified. The installer verifies the runtime checksum from GitHub before applying the update. The desktop launcher checks the runtime and Decky ZIP against the same active build before applying an update. It saves the verified ZIP in the VisionDeck folder under Downloads. Missing or invalid release data leaves the current installation and saved ZIP in place.
 
 ## Gaming Mode
 
 With Decky Loader installed, the player opens VisionDeck with the **…** button and selects **Set up VisionDeck**. The ZIP includes the service files and user installer. The panel provides a retry action, a voice test, and the launch option for the current user account. The Vulkan layer is enabled separately for each game. [SteamOS specification](04-steamos-constraints.md)
+
+The Decky panel can use a desktop-managed runtime through the v1 API across builds. Decky-managed installations keep the bundled setup flow.
 
 The generated store tree puts the required files at the root for the Decky builder. The source is maintained in this repository. The catalog submodule pins a public commit of the generated tree.
 
@@ -23,6 +25,6 @@ The generated store tree puts the required files at the root for the Decky build
 | Desktop Mode on a fresh account | Confirm setup in Dolphin and hear the voice test without opening Konsole. Verify the dialogs with enlarged text in Plasma. |
 | Decky in Gaming Mode | With Decky Loader present, use the controller to set up VisionDeck and test the voice. |
 | Disconnect and reconnect the network | Show the error and log path. Once reconnected, retry setup and verify profiles are intact. |
-| Update an earlier installation | Show **Update**, fetch the currently active build in the launcher's channel, and keep profiles and launcher paths. Record the new revision once the service responds. Reopening **Update** with the same healthy revision does not reinstall it. |
+| Update an earlier installation | Show **Update**, fetch the currently active build in the launcher's channel, and keep profiles and launcher paths. Record the new revision once the service responds and place the matching ZIP in Downloads. Reopening **Update** with the same healthy revision does not reinstall it. |
 | Vulkan game | Add the indicated launch option, restart the game, and verify a preset applies from the panel. |
 | Decky review | Test on SteamOS Preview because the package includes dynamically linked native libraries. Record maintainer tests on Stable and Beta as well. |

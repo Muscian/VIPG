@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import tarfile
+import zipfile
 
 import pytest
 
@@ -54,12 +55,16 @@ case "$url" in
         cp "$VD_RELEASE" "$output"
         printf '%s' "${VD_RELEASE_STATUS:-200}"
         ;;
+    https://github.com/Muscian/VIPG/releases/download/*.zip)
+        cp "$VD_DECKY_ZIP" "$output"
+        ;;
     https://github.com/Muscian/VIPG/releases/download/*)
         cp "$VD_RUNTIME" "$output"
         ;;
     *) exit 1 ;;
 esac
 """)
+    executable(bin_dir / "xdg-user-dir", '#!/bin/sh\nprintf "%s\\n" "$HOME/Downloads"\n')
     executable(bin_dir / "sleep", "#!/bin/sh\nexit 0\n")
     executable(bin_dir / "xdg-open", '#!/bin/sh\nprintf "%s\\n" "$1" >> "$VD_OPENED"\n')
     env = dict(
@@ -72,6 +77,7 @@ esac
         VD_OPENED=str(tmp_path / "opened"),
         VD_RELEASE=str(tmp_path / "release.json"),
         VD_RUNTIME=str(tmp_path / "runtime.tar.gz"),
+        VD_DECKY_ZIP=str(tmp_path / "decky.zip"),
     )
 
     def launch(channel="snapshot"):
@@ -86,7 +92,7 @@ esac
     return env, launch
 
 
-def release(env, build, *, channel="snapshot", digest=None):
+def release(env, build, *, channel="snapshot", digest=None, zip_digest=None):
     runtime = Path(env["VD_RUNTIME"])
     with tarfile.open(runtime, "w:gz") as archive:
         source = INSTALL + f"# Build {build}\n".encode()
@@ -100,6 +106,12 @@ def release(env, build, *, channel="snapshot", digest=None):
     sha = hashlib.sha256(runtime.read_bytes()).hexdigest()
     name = f"VisionDeck-SteamOS-{build}.tar.gz"
     url = f"{REPOSITORY}/releases/download/{channel}/{name}"
+    plugin = Path(env["VD_DECKY_ZIP"])
+    with zipfile.ZipFile(plugin, "w") as archive:
+        archive.writestr("VisionDeck/runtime.sha256", sha + "\n")
+    plugin_name = f"VisionDeck-Decky-{build}.zip"
+    plugin_url = f"{REPOSITORY}/releases/download/{channel}/{plugin_name}"
+    plugin_sha = hashlib.sha256(plugin.read_bytes()).hexdigest()
     Path(env["VD_RELEASE"]).write_text(json.dumps({
         "tag_name": channel,
         "draft": False,
@@ -117,6 +129,12 @@ def release(env, build, *, channel="snapshot", digest=None):
                 "state": "uploaded",
                 "browser_download_url": url,
                 "digest": f"sha256:{digest or sha}",
+            },
+            {
+                "name": plugin_name,
+                "state": "uploaded",
+                "browser_download_url": plugin_url,
+                "digest": f"sha256:{zip_digest or plugin_sha}",
             },
         ],
     }))
@@ -139,6 +157,9 @@ def test_installs_and_updates_from_the_active_snapshot(desktop, tmp_path):
     assert "already up to date on Snapshot" in dialogs
     requests = (tmp_path / "requests").read_text()
     assert requests.count(first_url) == requests.count(second_url) == 1
+    zip_path = tmp_path / "Downloads/VisionDeck/VisionDeck-Decky.zip"
+    assert zip_path.read_bytes() == Path(env["VD_DECKY_ZIP"]).read_bytes()
+    assert requests.count("VisionDeck-Decky-0123456789ac.zip") == 1
     assert "unused-staged-build" not in requests
 
 
@@ -166,7 +187,9 @@ def test_update_checks_stable_without_falling_back_to_snapshot(desktop, tmp_path
     stable, stable_url = release(env, "0123456789ad", channel="stable")
     assert launch("stable").returncode == 0
     assert Path(env["XDG_DATA_HOME"], "visiondeck/revision").read_text().strip() == stable
-    assert (tmp_path / "requests").read_text().endswith(stable_url + "\n")
+    requests = (tmp_path / "requests").read_text().splitlines()
+    assert requests[-2] == stable_url
+    assert requests[-1].endswith("/stable/VisionDeck-Decky-0123456789ad.zip")
 
 
 def test_opens_the_local_guide_after_installation_and_when_up_to_date(desktop):
@@ -178,3 +201,29 @@ def test_opens_the_local_guide_after_installation_and_when_up_to_date(desktop):
     guide = Path(env["XDG_DATA_HOME"]) / "visiondeck/install-guide.html"
     assert "Use VisionDeck in a game" in guide.read_text()
     assert Path(env["VD_OPENED"]).read_text().splitlines() == [str(guide), str(guide)]
+
+
+def test_failed_zip_verification_keeps_the_runtime_and_previous_zip(desktop, tmp_path):
+    env, launch = desktop
+    first, _ = release(env, "0123456789ab")
+    assert launch().returncode == 0
+    zip_path = tmp_path / "Downloads/VisionDeck/VisionDeck-Decky.zip"
+    previous_zip = zip_path.read_bytes()
+    release(env, "0123456789ac", zip_digest="a" * 64)
+    assert launch().returncode == 1
+    assert Path(env["XDG_DATA_HOME"], "visiondeck/revision").read_text().strip() == first
+    assert zip_path.read_bytes() == previous_zip
+    assert list(zip_path.parent.iterdir()) == [zip_path]
+
+
+def test_redownloads_a_missing_zip_without_reinstalling_the_runtime(desktop, tmp_path):
+    env, launch = desktop
+    _, runtime_url = release(env, "0123456789ab")
+    assert launch().returncode == 0
+    zip_path = tmp_path / "Downloads/VisionDeck/VisionDeck-Decky.zip"
+    zip_path.unlink()
+    assert launch().returncode == 0
+    assert zip_path.is_file()
+    requests = (tmp_path / "requests").read_text()
+    assert requests.count(runtime_url) == 1
+    assert requests.count("VisionDeck-Decky-0123456789ab.zip") == 2

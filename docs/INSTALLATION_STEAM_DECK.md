@@ -14,17 +14,17 @@ Already installed and tested the voice? [Use VisionDeck in a game](#use-visionde
 
 ### Update in Desktop Mode
 
-Keep the launcher and reopen it when you want an update. Once VisionDeck is installed, the launcher shows **Update**. It checks the latest build in its channel and keeps your game profiles. Use the Stable launcher for promoted builds or the Snapshot launcher for changes merged to `main`. The earlier alpha launcher was pinned to its release. Download the new launcher once to get the **Update** button.
+Keep the current launcher and reopen it when you want an update. Once VisionDeck is installed, the launcher shows **Update**. It checks the latest build in its channel, keeps your game profiles, and saves the matching Decky ZIP in **Downloads → VisionDeck**. Use **Open ZIP folder** to find it. Use the Stable launcher for promoted builds or the Snapshot launcher for changes merged to `main`. The earlier alpha launcher was pinned to its release. Download the new launcher once to get the **Update** button.
 
 ### Gaming Mode with Decky
 
-1. Download the **VisionDeck-Decky** ZIP from the same release as your runtime. Keep the file zipped. [GitHub Releases](https://github.com/Muscian/VIPG/releases)
+1. If you used the Stable or Snapshot desktop installer, find **VisionDeck-Decky.zip** under **Downloads → VisionDeck**. You can also download the ZIP from the release directly. Keep the file zipped. [GitHub Releases](https://github.com/Muscian/VIPG/releases)
 2. In Gaming Mode, open **… → Decky → Settings**. Enable **Developer mode** in **General**. In **Developer → Third-Party Plugins**, select **Browse** under **Install Plugin from ZIP File** and choose the downloaded ZIP.
 3. Open **… → Decky → VisionDeck**. Select **Set up VisionDeck** if prompted. Once setup finishes, select **Test voice**.
 
 The store listing requires Decky's approval.
 
-Both methods keep your profiles when you update. If you installed the panel from a release ZIP, use the ZIP from the same build when updating the panel. If setup fails, check your connection and available disk space, then try again.
+Both methods keep your profiles when you update. Install the current ZIP once to let the panel keep working as the desktop installer updates the service. To pick up a change to the panel itself, install the saved ZIP in Decky. If setup fails, check your connection and available disk space, then try again.
 
 ## Use VisionDeck in a game
 

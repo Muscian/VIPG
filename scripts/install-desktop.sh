@@ -35,6 +35,11 @@ if ! flock -n 8; then
 fi
 
 scratch=$(mktemp -d)
+downloads=$(xdg-user-dir DOWNLOAD 2>/dev/null || printf '%s/Downloads' "$HOME")
+zip_folder="$downloads/VisionDeck"
+zip_path="$zip_folder/VisionDeck-Decky.zip"
+zip_pending=
+zip_ready=
 log=$(mktemp "$data/install-desktop.XXXXXXXX.log")
 qdbus=$(command -v qdbus6 || command -v qdbus || true)
 dialog_service=
@@ -52,7 +57,14 @@ close_progress() {
         dialog_service=
     fi
 }
-trap 'close_progress; rm -rf -- "$scratch"' EXIT
+cleanup() {
+    close_progress
+    rm -rf -- "$scratch"
+    if [[ -n $zip_pending ]]; then
+        rm -f -- "$zip_pending"
+    fi
+}
+trap cleanup EXIT
 
 download() {
     curl --fail --silent --show-error --location --retry 2 --connect-timeout 20 --max-time 180 "$@"
@@ -62,8 +74,8 @@ matches_revision() {
     printf '%s  %s\n' "$2" "$1" | sha256sum --check --status
 }
 
-# Select the active build from a single GitHub release response.
-latest_asset() {
+# Select both files from the same active GitHub build.
+latest_assets() {
     if ! command -v jq >/dev/null; then
         echo "jq is required to read GitHub release metadata." >&2
         return 1
@@ -79,14 +91,18 @@ latest_asset() {
     esac
 
     jq -er --arg channel "$channel" --arg base "https://github.com/$repository/releases/download/$channel" '
+        def asset($name):
+            [.assets[]
+                | select(.name == $name and .state == "uploaded")
+                | select(.browser_download_url == ($base + "/" + $name))
+                | select(.digest | type == "string" and test("^sha256:[0-9a-f]{64}$"))
+            ] | select(length == 1) | .[0];
         select(.draft == false and .tag_name == $channel and .prerelease == ($channel == "snapshot"))
         | (.body | match("(?m)^Build: \u0060(?<id>[0-9a-f]{12})\u0060$").captures[0].string) as $build
-        | ("VisionDeck-SteamOS-" + $build + ".tar.gz") as $name
-        | .assets[]
-        | select(.name == $name and .state == "uploaded")
-        | select(.browser_download_url == ($base + "/" + $name))
-        | select(.digest | type == "string" and test("^sha256:[0-9a-f]{64}$"))
-        | [.browser_download_url, (.digest | sub("^sha256:"; ""))] | @tsv
+        | asset("VisionDeck-SteamOS-" + $build + ".tar.gz") as $runtime
+        | asset("VisionDeck-Decky-" + $build + ".zip") as $zip
+        | [$runtime.browser_download_url, ($runtime.digest | sub("^sha256:"; "")),
+           $zip.browser_download_url, ($zip.digest | sub("^sha256:"; ""))] | @tsv
     ' "$scratch/release.json"
 }
 
@@ -101,19 +117,62 @@ apply_runtime() {
         bash "$scratch/scripts/setup-steamos.sh" "$revision"
 }
 
+stage_zip() {
+    local url=$1 digest=$2
+    if [[ -f $zip_path ]] && matches_revision "$zip_path" "$digest"; then
+        if [[ -n $zip_pending ]]; then
+            rm -f -- "$zip_pending" || return 1
+            zip_pending=
+        fi
+        return 0
+    fi
+    if [[ -d $zip_path ]]; then
+        echo "The Decky ZIP path is a folder: $zip_path" >&2
+        return 1
+    fi
+    if [[ -z $zip_pending ]]; then
+        mkdir -p "$zip_folder" || return 1
+        zip_pending=$(mktemp "$zip_folder/.VisionDeck-Decky.XXXXXXXX") || return 1
+    fi
+    download "$url" -o "$zip_pending" && matches_revision "$zip_pending" "$digest"
+}
+
+stage_runtime() {
+    local url=$1 revision=$2 local_bundle="$downloads/VisionDeck-SteamOS.tar.gz"
+    if [[ $action == Install && -f $local_bundle ]] && matches_revision "$local_bundle" "$revision"; then
+        cp -- "$local_bundle" "$scratch/runtime.tar.gz"
+    else
+        download "$url" -o "$scratch/runtime.tar.gz" && matches_revision "$scratch/runtime.tar.gz" "$revision"
+    fi
+}
+
 install_latest() {
-    local asset url revision attempt status
+    local assets url revision zip_url zip_digest attempt status
+    local status_if_success
     for attempt in 1 2 3; do
-        if asset=$(latest_asset); then
-            read -r url revision <<< "$asset"
-            if installed_revision "$revision"; then
-                return 3
+        if assets=$(latest_assets); then
+            read -r url revision zip_url zip_digest <<< "$assets"
+            status_if_success=3
+            if ! installed_revision "$revision"; then
+                status_if_success=0
+                if ! stage_runtime "$url" "$revision"; then
+                    echo "Could not download or verify the $label runtime." >&2
+                    sleep "$attempt"
+                    continue
+                fi
             fi
-            if download "$url" -o "$scratch/runtime.tar.gz" && matches_revision "$scratch/runtime.tar.gz" "$revision"; then
-                apply_runtime "$revision" || return 1
-                return 0
+            if stage_zip "$zip_url" "$zip_digest"; then
+                if [[ $status_if_success == 0 ]]; then
+                    apply_runtime "$revision" || return 1
+                fi
+                if [[ -n $zip_pending ]]; then
+                    mv -Tf "$zip_pending" "$zip_path" || return 1
+                    zip_pending=
+                fi
+                zip_ready=1
+                return "$status_if_success"
             fi
-            echo "Could not download or verify the $label runtime." >&2
+            echo "Could not download or verify the $label Decky ZIP." >&2
         else
             status=$?
             if [[ $status == 4 ]]; then
@@ -126,27 +185,34 @@ install_latest() {
 }
 
 install() {
-    local downloads local_bundle
-    downloads=$(xdg-user-dir DOWNLOAD 2>/dev/null || printf '%s/Downloads' "$HOME")
-    local_bundle="$downloads/VisionDeck-SteamOS.tar.gz"
-    if [[ $action == Install && -f $local_bundle ]] && matches_revision "$local_bundle" "$2"; then
-        cp -- "$local_bundle" "$scratch/runtime.tar.gz" && apply_runtime "$2"
-    elif [[ $action == Install && $kind == versioned ]]; then
-        download "$1" -o "$scratch/runtime.tar.gz" && apply_runtime "$2"
+    if [[ $action == Install && $kind == versioned ]]; then
+        stage_runtime "$1" "$2" && apply_runtime "$2"
     else
         install_latest
     fi
 }
 
 offer_guide() {
-    if kdialog --title "$title" --yes-label "Open guide" --no-label "Close" \
-        --yesno "<h2>$1</h2><p>Open the guide to read game text and enable visual filters.</p>"; then
-        local guide="$data/install-guide.html"
-        if [[ -r $guide ]]; then
-            xdg-open "$guide"
-        else
-            xdg-open https://github.com/Muscian/VIPG/blob/main/docs/INSTALLATION_STEAM_DECK.md
-        fi
+    local prompt="<h2>$1</h2><p>Open the guide to read game text and enable visual filters.</p>"
+    if [[ -n $zip_ready ]]; then
+        prompt+="<p>The matching Decky ZIP is ready in <strong>Downloads → VisionDeck</strong>. If you need to install or update the panel, choose this ZIP in Decky’s developer settings.</p>"
+        local choice=0
+        kdialog --title "$title" --yes-label "Open guide" --no-label "Open ZIP folder" \
+            --cancel-label "Close" --yesnocancel "$prompt" || choice=$?
+        case $choice in
+            0) ;;
+            1) xdg-open "$zip_folder"; return ;;
+            *) return 0 ;;
+        esac
+    elif ! kdialog --title "$title" --yes-label "Open guide" --no-label "Close" --yesno "$prompt"; then
+        return 0
+    fi
+
+    local guide="$data/install-guide.html"
+    if [[ -r $guide ]]; then
+        xdg-open "$guide"
+    else
+        xdg-open https://github.com/Muscian/VIPG/blob/main/docs/INSTALLATION_STEAM_DECK.md
     fi
 }
 
