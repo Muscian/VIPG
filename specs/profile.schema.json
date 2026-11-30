@@ -222,5 +222,5 @@
   "title": "AccessibilityProfile",
   "type": "object",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Perfil efectivo. x + width e y + height no pueden superar 1 (validación de dominio)."
+  "description": "Effective profile. Domain validation requires x + width and y + height to be at most 1."
 }

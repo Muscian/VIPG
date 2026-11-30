@@ -2,8 +2,8 @@
 set -euo pipefail
 title=VisionDeck
 command -v kdialog >/dev/null
-if ! kdialog --title "$title" --yes-label "Instalar o actualizar" --no-label "Salir" \
-    --yesno '<h2>Instalar VisionDeck</h2><p>Conectá la Steam Deck a internet. La descarga incluye las voces para leer la pantalla.</p>'; then
+if ! kdialog --title "$title" --yes-label "Install or update" --no-label "Exit" \
+    --yesno '<h2>Install VisionDeck</h2><p>Connect your Steam Deck to the internet so VisionDeck can download its speech models.</p>'; then
     exit 0
 fi
 
@@ -12,7 +12,7 @@ mkdir -p "$data"
 scratch=$(mktemp -d)
 umask 077
 log=$(mktemp "$data/install-desktop.XXXXXXXX.log")
-progress="Instalando VisionDeck. La descarga puede tardar unos minutos."
+progress="Installing VisionDeck. Downloads can take a few minutes."
 qdbus=$(command -v qdbus6 || command -v qdbus || true)
 dialog_service=
 dialog_path=
@@ -53,19 +53,19 @@ if (
     close_progress
     rm -f -- "$log"
     cli=$data/venv/bin/visiondeck
-    while kdialog --title "$title" --yes-label "Probar voz" --no-label "Terminar" \
-        --yesno '<h2>VisionDeck quedó instalado</h2><p>Podés probar la voz ahora. En modo Juego, abrí VisionDeck desde Decky para usar el lector y los filtros.</p><p>Si te falta Decky o el complemento, consultá la guía.</p>'; do
-        if ! "$cli" speak "VisionDeck está listo. Estás escuchando la voz de prueba."; then
-            kdialog --title "$title" --error "No se pudo reproducir la prueba. Volvé a abrir el instalador para reparar el servicio."
+    while kdialog --title "$title" --yes-label "Test voice" --no-label "Done" \
+        --yesno '<h2>VisionDeck is installed</h2><p>You can test the voice now. In Gaming Mode, open VisionDeck from Decky to use the screen reader and visual filters.</p><p>The guide explains how to install Decky and the VisionDeck plugin.</p>'; do
+        if ! "$cli" speak "VisionDeck is ready. This is the test voice."; then
+            kdialog --title "$title" --error "The voice test failed. Reopen the installer to repair the service."
             break
         fi
     done
-    if kdialog --title "$title" --yes-label "Abrir guía" --no-label "Cerrar" \
-        --yesno '<h2>Usar VisionDeck en un juego</h2><p>La guía explica cómo abrir el menú con el mando y activar los filtros en tu primer juego.</p>'; then
+    if kdialog --title "$title" --yes-label "Open guide" --no-label "Close" \
+        --yesno '<h2>Use VisionDeck in a game</h2><p>The guide shows how to open the panel with your controller and enable filters in your first game.</p>'; then
         xdg-open https://github.com/Muscian/VIPG/blob/main/docs/INSTALLATION_STEAM_DECK.md
     fi
 else
     close_progress
-    kdialog --title "$title" --error "La instalación quedó incompleta. Revisá la conexión y el espacio disponible, y volvé a abrir el instalador.\n\nRegistro: $log"
+    kdialog --title "$title" --error "Setup could not finish. Check your internet connection and available disk space, then reopen the installer.\n\nLog: $log"
     exit 1
 fi

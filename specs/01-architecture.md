@@ -1,18 +1,18 @@
-# Arquitectura y contratos v1
+# Architecture and contracts v1
 
-Dependencias permitidas: Core → biblioteca estándar y Pydantic; Ports → Core; adaptadores → Ports/Core; Runtime → Ports/Core. La raíz de composición del daemon elige implementaciones. Las UIs son clientes IPC. El Core nunca importa Linux, Steam, HTTP, modelos neuronales ni dispositivos.
+Core depends on the standard library and Pydantic. Ports depends on Core. Adapters and the runtime depend on Ports and Core. The daemon selects concrete implementations at its composition root, and user interfaces connect over IPC. Core is independent of Linux, Steam, HTTP, model runtimes, and hardware.
 
-| Puerto | Contrato |
+| Port | Contract |
 |---|---|
-| IVisualPipelineAdapter | apply(VisualFilterConfig) materializa el estado visual completo |
-| IScreenCaptureAdapter | capture(ScreenRegion) devuelve una imagen PIL RGB recortada; close libera el flujo |
-| IOCREngineAdapter | recognize(imagen) devuelve líneas en orden de lectura |
-| ITTSEngineAdapter | speak(texto, configuración, manual) encola; cancel/close interrumpen síntesis y audio |
-| IControlUIAdapter | request(método, ruta, datos) transporta una operación de control |
-| IGameContextAdapter | current devuelve steam-ID, exe-nombre o global; hotkey comprueba el flanco del atajo |
+| IVisualPipelineAdapter | `apply(VisualFilterConfig)` applies the entire visual configuration |
+| IScreenCaptureAdapter | `capture(ScreenRegion)` returns a cropped PIL RGB image. `close()` releases the stream. |
+| IOCREngineAdapter | `recognize(image)` returns lines in reading order |
+| ITTSEngineAdapter | `speak(text, config, manual)` queues speech. `cancel()` and `close()` interrupt synthesis and playback. |
+| IControlUIAdapter | `request(method, path, data)` sends a control operation |
+| IGameContextAdapter | `current()` returns `steam-ID`, `exe-name`, or `global`. `hotkey()` detects a new shortcut press. |
 
-AccessibilityProfile contiene visual y reader. ScreenRegion expresa x,y,width,height normalizados, origen arriba a la izquierda, y exige un rectángulo contenido con área positiva. VisualFilterConfig incluye interruptor, contraste, saturación, bordes, inversión, corrección de color, hasta tres zonas y una lupa. ScreenReaderConfig contiene ROI, modo continuo, periodo, idioma y velocidad. La versión inicial es 1. Los esquemas JSON en este directorio son comprobables contra los modelos.
+`AccessibilityProfile` contains `visual` and `reader`. `ScreenRegion` uses normalized `x`, `y`, `width`, and `height` values relative to the upper-left corner. It requires a rectangle with positive area within the screen. `VisualFilterConfig` contains the main switch, contrast, saturation, edge enhancement, inversion, color correction, up to three zones, and a magnifier. `ScreenReaderConfig` contains the region of interest, continuous mode, interval, language, and speech rate. The initial schema version is 1. The JSON schemas in this directory can be checked against the models.
 
-El estado efectivo se obtiene fusionando valores de fábrica, global.json y el parche del juego en ese orden. Objetos se fusionan por clave y listas se sustituyen completas. Cada archivo contiene sólo cambios explícitos y schema_version. Nunca se usan nombres de ruta arbitrarios. Un escritor único serializa cambios, valida los perfiles afectados antes de publicar y reemplaza archivos completos de forma atómica. El bus del Core emite cambios tras el guardado. Los consumidores lentos pueden resincronizarse consultando el estado.
+The effective profile merges factory defaults, `global.json`, and the game's override in that order. Objects merge by key and lists replace inherited lists in full. Each file stores only explicit changes and `schema_version`. Profile IDs determine the paths. A single writer serializes updates, validates the affected profiles, and atomically replaces complete files. Core publishes change events after saving. Consumers that fall behind can fetch the current state.
 
-El daemon mantiene la selección automática o explícita y coordina aplicación visual, captura, OCR, deduplicación y voz. La prioridad manual cancela la narración previa. Los resultados de una lectura antigua se descartan al cambiar de contexto. Los adaptadores costosos se inicializan bajo demanda.
+The daemon tracks the automatic or explicit profile selection and coordinates the visual pipeline, capture, OCR, deduplication, and speech. A manual read cancels existing speech. Changing context discards stale reads. Expensive adapters initialize on demand.

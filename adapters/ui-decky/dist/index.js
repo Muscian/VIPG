@@ -26,18 +26,18 @@ const call = callable("request");
 const setupStatus = callable("setup_status");
 const installRuntime = callable("install_runtime");
 const presets = {
-    contrast: "Alto contraste",
-    magnifier: "Lupa de subtítulos",
-    edges: "Realce de bordes",
-    color: "Daltonismo",
+    contrast: "High contrast",
+    magnifier: "Subtitle magnifier",
+    edges: "Edge enhancement",
+    color: "Color vision correction",
 };
 const options = (labels) => Object.entries(labels).map(([data, label]) => ({ data, label }));
 function Rectangle({ region, change, }) {
     const labels = {
-        x: "Izquierda",
-        y: "Arriba",
-        width: "Ancho",
-        height: "Alto",
+        x: "Left",
+        y: "Top",
+        width: "Width",
+        height: "Height",
     };
     return (SP_JSX.jsx(SP_JSX.Fragment, { children: Object.keys(labels).map((key) => {
             const position = key === "x" || key === "y";
@@ -141,7 +141,7 @@ function Panel() {
             if (alive.current)
                 setNotice("error" in result
                     ? result.error
-                    : ("text" in result && result.text) || "Sin texto detectado");
+                    : ("text" in result && result.text) || "No text detected");
         }
         catch (err) {
             if (alive.current)
@@ -168,9 +168,9 @@ function Panel() {
         setTestingVoice(true);
         try {
             const result = await call("POST", "/v1/speak", {
-                text: "VisionDeck está listo. Estás escuchando la voz de prueba.",
+                text: "VisionDeck is ready. This is the test voice.",
             });
-            setNotice("error" in result ? result.error : "Prueba de voz enviada.");
+            setNotice("error" in result ? result.error : "Voice test queued.");
         }
         catch (error) {
             setNotice(String(error));
@@ -185,15 +185,15 @@ function Panel() {
                 color: "#fff",
                 fontSize: "20px",
                 lineHeight: 1.4,
-            }, children: SP_JSX.jsxs(DFL.PanelSection, { title: "Configurar VisionDeck", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx("p", { role: "status", children: setup?.installing
-                                ? "Preparando el lector, las voces y los filtros. Puede tardar unos minutos."
+            }, children: SP_JSX.jsxs(DFL.PanelSection, { title: "Set up VisionDeck", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx("p", { role: "status", children: setup?.installing
+                                ? "Setting up the reader, speech models, and filters. This may take a few minutes."
                                 : setup?.error ||
                                     notice ||
                                     (setup?.available
-                                        ? "Conectá la Steam Deck a internet para preparar el lector, las voces y los filtros."
-                                        : "Conectando con el servicio…") }) }), setup?.available && !setup.installing && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { onClick: () => void install(), children: setup.error || notice
-                                ? "Reintentar instalación"
-                                : "Preparar VisionDeck" }) }))] }) }));
+                                        ? "Connect your Steam Deck to the internet to set up the reader, speech models, and filters."
+                                        : "Connecting to the service…") }) }), setup?.available && !setup.installing && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { onClick: () => void install(), children: setup.error || notice
+                                ? "Retry setup"
+                                : "Set up VisionDeck" }) }))] }) }));
     }
     const { visual, reader } = state.profile;
     const patch = (data) => save("PATCH", "/v1/profile", { key: state.key, patch: data });
@@ -208,19 +208,19 @@ function Panel() {
             color: "#fff",
             fontSize: "20px",
             lineHeight: 1.4,
-        }, children: [SP_JSX.jsxs(DFL.PanelSection, { title: "Lectura de pantalla", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { disabled: testingVoice, onClick: () => void testVoice(), children: "Probar voz" }) }), SP_JSX.jsxs("p", { children: ["Perfil ", state.key] }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { disabled: reading, onClick: () => void read(false), children: reading ? "Leyendo…" : "Leer región ahora" }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { disabled: reading, onClick: () => void read(true), children: "Leer pantalla completa" }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Leer subt\u00EDtulos autom\u00E1ticamente", checked: reader.continuous, onChange: (continuous) => patch({ reader: { continuous } }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Idioma de voz", rgOptions: options({ es: "Español", en: "Inglés" }), selectedOption: reader.language, onChange: (o) => patch({ reader: { language: o.data } }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: "Velocidad de voz", min: 0.5, max: 2, step: 0.1, value: reader.rate, showValue: true, onChange: (rate) => patch({ reader: { rate } }) }) }), notice && SP_JSX.jsx("p", { role: "status", children: notice })] }), SP_JSX.jsxs(DFL.PanelSection, { title: "Filtros visuales", children: [setup?.launch_options && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { onClick: () => setShowGuide(!showGuide), children: showGuide
-                                ? "Ocultar instrucciones"
-                                : "Activar filtros en un juego" }) })), showGuide && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsxs("div", { children: [SP_JSX.jsx("p", { children: "En la biblioteca de Steam, abr\u00ED las propiedades del juego. En General, agreg\u00E1 esta l\u00EDnea a Opciones de lanzamiento." }), SP_JSX.jsx("p", { style: { overflowWrap: "anywhere" }, children: setup?.launch_options })] }) })), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Activar filtros", checked: visual.enabled, onChange: (enabled) => patch({ visual: { enabled } }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Aplicar preset", rgOptions: options(presets), selectedOption: preset, strDefaultLabel: "Seleccionar", onChange: (o) => {
+        }, children: [SP_JSX.jsxs(DFL.PanelSection, { title: "Screen reader", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { disabled: testingVoice, onClick: () => void testVoice(), children: "Test voice" }) }), SP_JSX.jsxs("p", { children: ["Profile ", state.key] }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { disabled: reading, onClick: () => void read(false), children: reading ? "Reading…" : "Read region now" }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { disabled: reading, onClick: () => void read(true), children: "Read full screen" }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Read subtitles automatically", checked: reader.continuous, onChange: (continuous) => patch({ reader: { continuous } }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Voice language", rgOptions: options({ es: "Spanish", en: "English" }), selectedOption: reader.language, onChange: (o) => patch({ reader: { language: o.data } }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: "Speech rate", min: 0.5, max: 2, step: 0.1, value: reader.rate, showValue: true, onChange: (rate) => patch({ reader: { rate } }) }) }), notice && SP_JSX.jsx("p", { role: "status", children: notice })] }), SP_JSX.jsxs(DFL.PanelSection, { title: "Visual filters", children: [setup?.launch_options && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { onClick: () => setShowGuide(!showGuide), children: showGuide
+                                ? "Hide instructions"
+                                : "Enable filters for a game" }) })), showGuide && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsxs("div", { children: [SP_JSX.jsx("p", { children: "Open the game's properties in your Steam library. Under General, add this line to Launch Options." }), SP_JSX.jsx("p", { style: { overflowWrap: "anywhere" }, children: setup?.launch_options })] }) })), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Enable filters", checked: visual.enabled, onChange: (enabled) => patch({ visual: { enabled } }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Apply preset", rgOptions: options(presets), selectedOption: preset, strDefaultLabel: "Select", onChange: (o) => {
                                 setPreset(o.data);
                                 save("POST", "/v1/preset", { key: state.key, name: o.data });
-                            } }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Correcci\u00F3n de color", rgOptions: options({
-                                none: "Desactivada",
-                                protanopia: "Protanopía",
-                                deuteranopia: "Deuteranopía",
-                                tritanopia: "Tritanopía",
-                            }), selectedOption: visual.color, onChange: (o) => patch({ visual: { color: o.data } }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Activar lupa", checked: visual.magnifier.enabled, onChange: (enabled) => patch({ visual: { magnifier: { enabled } } }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: "Aumento de lupa", min: 1, max: 6, step: 0.1, value: visual.magnifier.zoom, showValue: true, valueSuffix: "\u00D7", onChange: (zoom) => patch({ visual: { magnifier: { zoom } } }) }) })] }), SP_JSX.jsxs(DFL.PanelSection, { title: "Regiones de pantalla", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Editar regi\u00F3n", rgOptions: options({
-                                zone: "Zona dinámica 1",
-                                reader: "Subtítulos (OCR)",
+                            } }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Color vision correction", rgOptions: options({
+                                none: "Off",
+                                protanopia: "Protanopia",
+                                deuteranopia: "Deuteranopia",
+                                tritanopia: "Tritanopia",
+                            }), selectedOption: visual.color, onChange: (o) => patch({ visual: { color: o.data } }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Enable magnifier", checked: visual.magnifier.enabled, onChange: (enabled) => patch({ visual: { magnifier: { enabled } } }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: "Magnifier zoom", min: 1, max: 6, step: 0.1, value: visual.magnifier.zoom, showValue: true, valueSuffix: "\u00D7", onChange: (zoom) => patch({ visual: { magnifier: { zoom } } }) }) })] }), SP_JSX.jsxs(DFL.PanelSection, { title: "Screen regions", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Edit region", rgOptions: options({
+                                zone: "Dynamic zone 1",
+                                reader: "Subtitles (OCR)",
                             }), selectedOption: target, onChange: (o) => setTarget(o.data) }) }), SP_JSX.jsx(Rectangle, { region: target === "reader" ? reader.roi : zone.region, change: (region) => patch(target === "reader"
                             ? { reader: { roi: region } }
                             : {

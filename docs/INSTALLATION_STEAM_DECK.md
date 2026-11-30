@@ -1,72 +1,72 @@
-# Instalar VisionDeck en Steam Deck
+# Install VisionDeck on Steam Deck
 
-VisionDeck es software abierto en alfa. La primera instalación necesita internet para descargar Python, los modelos de lectura y las voces.
+VisionDeck is an open-source alpha. The first installation needs internet access to download Python dependencies, OCR models, and voices.
 
-## 1. Instalar VisionDeck
+## 1. Install VisionDeck
 
-### Desde el modo Escritorio
+### Desktop Mode
 
-1. En Steam, elegí **Encendido → Cambiar a escritorio**.
-2. En [Releases](https://github.com/Muscian/VIPG/releases), descargá **Instalar-VisionDeck.desktop** cuando esté disponible. En **Descargas**, abrí el archivo y elegí **Instalar o actualizar**. Si Plasma pregunta si querés ejecutar el lanzador, revisá que provenga del release de VisionDeck y elegí **Ejecutar**.
-3. Elegí **Probar voz** y escuchá el mensaje de prueba. Para usar el panel con el mando, instalá [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader#installation) si aún no lo tenés y agregá el complemento VisionDeck.
+1. In Steam, select **Power → Switch to Desktop**.
+2. Download **Install-VisionDeck.desktop** and **VisionDeck-SteamOS.tar.gz** into **Downloads**. Open the launcher from Dolphin and select **Install or update**. If Plasma asks whether to run the launcher, confirm that it came from VisionDeck and select **Execute**. [Alpha downloads](https://github.com/Muscian/VIPG/tree/visiondeck-alpha-review)
+3. Select **Test voice** and listen for the test sentence. To open the panel with the controller, set up Decky Loader and install the VisionDeck plugin. [Decky Loader installation](https://github.com/SteamDeckHomebrew/decky-loader#installation)
 
-### Desde el modo Juego con Decky
+### Gaming Mode with Decky
 
-El paquete de prueba se instala con **Install plugin from ZIP** en los ajustes de desarrollador de Decky. Una vez instalado, abrí **… → Decky → VisionDeck** y pulsá **Preparar VisionDeck**. Cuando termine, elegí **Probar voz**. El recorrido de búsqueda e instalación desde la tienda estará disponible si Decky acepta VisionDeck.
+Install the test ZIP using **Install plugin from ZIP** in Decky's developer settings. Open **… → Decky → VisionDeck** and select **Set up VisionDeck**. Once setup finishes, select **Test voice**. The store listing requires Decky's approval. [Decky test ZIP](https://github.com/Muscian/VIPG/blob/visiondeck-alpha-review/downloads/VisionDeck-Decky.zip)
 
-Los dos métodos conservan los perfiles cuando actualizás. Si la preparación falla, revisá la conexión o el espacio disponible y volvé a intentarlo.
+Both methods keep your profiles when you update. If setup fails, check your connection and available disk space, then try again.
 
-## 2. Activar los filtros en un juego
+## 2. Enable filters for a game
 
 ```text
-Biblioteca → Juego → ⚙ → Propiedades → General → Opciones de lanzamiento
+Library → Game → ⚙ → Properties → General → Launch Options
 ```
 
 ```text
 ENABLE_VKBASALT=1 "/home/deck/.local/share/visiondeck/launch" %command%
 ```
 
-El lanzador selecciona la configuración de VisionDeck y desactiva la capa vkBasalt de sistema para ese proceso. En una instalación sin otro vkBasalt ni configuración previa, también funciona `ENABLE_VKBASALT=1 %command%`. Si ya hay opciones, conserva el comando del juego y usa una sola aparición de `%command%`. Para Proton usa su ruta Vulkan normal, DXVK para Direct3D 9–11 y VKD3D-Proton para Direct3D 12. Los filtros necesitan un proceso que presente con Vulkan.
+The launcher selects the VisionDeck configuration and disables the system vkBasalt layer for that process. If you have a fresh installation without another vkBasalt layer or configuration, `ENABLE_VKBASALT=1 %command%` also works. If the game already has launch options, keep its arguments and use `%command%` once. With Proton, use the standard Vulkan path through DXVK for Direct3D 9–11 and VKD3D-Proton for Direct3D 12. Filters require the game to present through Vulkan.
 
-**Anti-cheat.** Comprueba si el título permite capas de posprocesado antes de activarlas. Para jugar sin la capa, retira la opción de lanzamiento. El lector usa la captura que permita la sesión.
+**Anti-cheat.** Check whether the game allows post-processing layers before enabling them. Remove the launch option to play with the layer off. The reader uses whichever capture backend the session supports.
 
-## 3. Ajustar el perfil con el mando
+## 3. Adjust the profile with your controller
 
-Abre **… → Decky → VisionDeck** con el juego en primer plano. Comprueba la línea **Perfil steam-…**. Con **Aplicar preset**, elige *Alto contraste*, *Lupa de subtítulos*, *Realce de bordes* o *Daltonismo*. Puedes elegir la corrección de protanopía, deuteranopía o tritanopía. Cada ajuste se guarda en el perfil mostrado.
+Open **… → Decky → VisionDeck** while the game is in the foreground. Check the **Profile steam-…** line. Under **Apply preset**, choose *High contrast*, *Subtitle magnifier*, *Edge enhancement*, or *Color vision correction*. You can choose correction for protanopia, deuteranopia, or tritanopia. Settings are saved to the profile shown in the panel.
 
-![Diagrama de una pantalla con una región de subtítulos abajo y su lupa con borde arriba](regions.svg)
+![A subtitle region at the bottom of the screen and a bordered magnified copy above it](regions.svg)
 
-En **Regiones de pantalla**, selecciona **Subtítulos (OCR)** para editar el área que se reconoce o **Zona dinámica 1** para editar el primer filtro local. Los porcentajes parten de la esquina superior izquierda. Para mover una región que ocupa todo el ancho, reduce primero su ancho. La lupa tiene regiones de origen y destino independientes que también puedes ajustar desde la CLI.
+Under **Screen regions**, choose **Subtitles (OCR)** to change the region the reader recognizes, or **Dynamic zone 1** to change the first local filter. Percentages are relative to the upper-left corner. To move a region that spans the entire width, reduce its width first. The magnifier has independent source and destination rectangles that you can also adjust from the CLI.
 
-**Leer región ahora** y **Leer pantalla completa** disparan OCR inmediato. Para leer con el menú cerrado, entra en **Juego → Mando → Editar diseño → Botones traseros**, asigna **Teclado → F8** a L4 o R4 y guarda el diseño. **Leer subtítulos automáticamente** muestrea la ROI cada 750 ms de forma predeterminada. Elige el idioma y la velocidad en el panel.
+**Read region now** and **Read full screen** run OCR immediately. To read with the menu closed, open **Game → Controller → Edit Layout → Back Grips**, bind **Keyboard → F8** to L4 or R4, and save the layout. **Read subtitles automatically** samples the region every 750 ms by default. Use the panel to choose the voice language and speech rate.
 
-## 4. Controlar por terminal
+## 4. Use the CLI
 
 ```bash
 VD="$HOME/.local/share/visiondeck/venv/bin/visiondeck"
 "$VD" state
 "$VD" context global
-"$VD" patch '{"reader":{"language":"es","interval_ms":900}}'
+"$VD" patch '{"reader":{"language":"en","interval_ms":900}}'
 "$VD" context auto
 "$VD" read --full
-"$VD" speak 'Prueba de voz'
+"$VD" speak 'Voice test'
 "$VD" cancel
 "$VD" preset magnifier
 "$VD" patch '{"visual":{"magnifier":{"source":{"x":0.1,"y":0.72,"width":0.8,"height":0.2},"zoom":2.25}}}'
 ```
 
-Para configurar un juego fuera de una sesión, usa `"$VD" context steam-123` o `"$VD" context exe-retroarch`, ajusta y vuelve a `"$VD" context auto`. El archivo de ese perfil aparece tras el primer cambio. Los tramos solapados de las zonas dan prioridad a la primera en la lista. La intensidad de los bordes admite 0–1 y el algoritmo admite `sobel` y `laplacian`.
+To configure a game outside a session, select it with `"$VD" context steam-123` or `"$VD" context exe-retroarch`. Make your changes, then return to automatic selection with `"$VD" context auto`. The profile file appears after the first change. If zones overlap, the first zone in the list takes priority. Edge intensity ranges from 0 to 1, and the available kernels are `sobel` and `laplacian`.
 
-## 5. EmuDeck y RetroArch
+## 5. EmuDeck and RetroArch
 
-Para un emulador Vulkan independiente, aplica la opción de lanzamiento al acceso directo de Steam generado por Steam ROM Manager. Si prefieres el preset nativo de RetroArch, selecciona el controlador de vídeo **vulkan**, guarda y reinicia RetroArch. Genera la configuración adicional:
+For a standalone Vulkan emulator, add the launch option to the Steam shortcut created by Steam ROM Manager. To use the RetroArch preset, select the **vulkan** video driver, save, and restart RetroArch. Generate the extra configuration.
 
 ```bash
 ~/.local/share/visiondeck/emudeck
 retroarch --appendconfig "$HOME/.config/visiondeck/retroarch.cfg"
 ```
 
-Para RetroArch instalado por Flatpak:
+For RetroArch installed via Flatpak:
 
 ```bash
 flatpak run --filesystem="$HOME/.config/visiondeck:ro" \
@@ -74,41 +74,41 @@ flatpak run --filesystem="$HOME/.config/visiondeck:ro" \
   org.libretro.RetroArch --appendconfig "$HOME/.config/visiondeck/retroarch.cfg"
 ```
 
-Añade `--appendconfig "/home/deck/.config/visiondeck/retroarch.cfg"` a los argumentos que ya usa tu lanzador de RetroArch, manteniendo sus rutas de core y ROM. El comando Flatpak necesita las dos rutas accesibles y acceso de red al loopback del host. También puedes cargar `visiondeck.slangp` desde **Menú rápido → Shaders → Cargar preset**. Bajo **Ajustes → Entrada → Teclas rápidas**, asigna **AI Service**; al pulsarlo el daemon recibe la imagen y la narra. Si también tienes activado el narrador propio de RetroArch, desactívalo para evitar oír el texto dos veces. El preset Slang ofrece contraste y bordes ajustables desde RetroArch. El panel de Decky controla la sesión vkBasalt.
+Add `--appendconfig "/home/deck/.config/visiondeck/retroarch.cfg"` to your existing RetroArch launcher arguments and keep your core and ROM paths. The Flatpak needs access to both directories and the host loopback interface. You can also load `visiondeck.slangp` from **Quick Menu → Shaders → Load Preset**. Under **Settings → Input → Hotkeys**, bind **AI Service** to send a screenshot to VisionDeck for narration. If RetroArch's own narrator is enabled, turn it off to avoid duplicate speech. Adjust the Slang preset's contrast and edges in RetroArch. Use the Decky panel for vkBasalt sessions.
 
-## Solución de problemas
+## Troubleshooting
 
-| Síntoma | Comprobación |
+| Symptom | What to check |
 |---|---|
-| El panel muestra un error de conexión | Ejecuta `systemctl --user restart visiondeck-daemon.service` y consulta `journalctl --user -u visiondeck-daemon.service -n 60`. |
-| La pantalla se captura en negro | Consulta `visiondeck health` después de una lectura. En Game Mode debe indicar `pipewire`. Usa `pw-dump` para identificar el nodo de clase Video/Source de Gamescope. X11 puede mostrar únicamente ventanas Xwayland. |
-| La sesión usa un nodo específico | En `~/.config/visiondeck/session.env` añade `VISIONDECK_PIPEWIRE_NODE=42` con el ID real. Reinicia el servicio. Vuelve a comprobar el ID al cambiar de sesión. |
-| El escritorio Wayland no entrega imagen | El fallback grim necesita un compositor que exponga screencopy. En una sesión X11 se usa XCB. Para importar el entorno desde la sesión correcta usa `systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XAUTHORITY` y reinicia el servicio. |
-| F8 no dispara | Comprueba el diseño del mando del juego y el campo `input` en health. Con Xwayland, el proceso escucha F8 en los displays disponibles de Steam y del juego. Una sesión Wayland que reserve la tecla puede requerir el botón del panel. |
-| El AppID es global | Revisa `xprop -root GAMESCOPE_FOCUSED_APP_GFX` en el display principal de Game Mode; la CLI permite seleccionar el AppID explícitamente. |
-| Filtros ausentes | Verifica que el renderizador sea Vulkan, aplica un preset y reinicia el juego tras añadir las opciones de lanzamiento. Los cambios posteriores de parámetros se leen durante la partida. |
-| OCR lento o se confunde con el fondo | Reduce la ROI al texto y aumenta el intervalo. La primera lectura carga los modelos. Letras estilizadas, contornos y texto animado afectan a la precisión. |
-| No se oye voz | Ejecuta `visiondeck speak 'Prueba'`, consulta `tts_error` en health y comprueba el dispositivo de salida. Sin voz instalada se necesita `espeak-ng`. La reproducción usa `pw-play` o `aplay`. |
-| El puerto 17865 está ocupado | Identifica el proceso con `ss -ltnp`. Libera el puerto o cierra la segunda instancia antes de reiniciar el servicio. |
-| Falló una descarga | Repite el instalador con conexión. Los modelos que ya coinciden con su SHA-256 se reutilizan. |
+| The panel reports a connection error | Run `systemctl --user restart visiondeck-daemon.service` and check `journalctl --user -u visiondeck-daemon.service -n 60`. |
+| Capture shows a black screen | Check `visiondeck health` after a read. In Gaming Mode it should report `pipewire`. Use `pw-dump` to find the Gamescope Video/Source node. X11 capture may show only Xwayland windows. |
+| The session needs a specific PipeWire node | Add `VISIONDECK_PIPEWIRE_NODE=42` to `~/.config/visiondeck/session.env`, using the actual node ID. Restart the service and check the ID again after changing sessions. |
+| Wayland Desktop Mode returns no image | grim requires a compositor that exposes screencopy. X11 sessions use XCB. From the intended session, run `systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XAUTHORITY` and restart the service. |
+| F8 does nothing | Check the game's controller layout and the `input` field in the health output. On Xwayland, VisionDeck listens on the available Steam and game displays. If Wayland reserves the key, use the panel button. |
+| The profile shows `global` | Check `xprop -root GAMESCOPE_FOCUSED_APP_GFX` on the main Gaming Mode display. You can also select the AppID explicitly from the CLI. |
+| Filters are missing | Verify the renderer uses Vulkan, apply a preset, and restart the game after adding the launch option. The layer reads subsequent changes during play. |
+| OCR is slow or confuses text with the background | Tighten the region around the text and increase the interval. The first read loads the models. Stylized letters, outlines, and animated text can affect accuracy. |
+| The voice is silent | Run `visiondeck speak 'Voice test'`, check `tts_error` in the health output, and verify your audio output device. A missing voice falls back to `espeak-ng`. Playback uses `pw-play` or `aplay`. |
+| Port 17865 is in use | Identify the process with `ss -ltnp`. Free the port or close the second instance before restarting the service. |
+| A download failed | Reopen the installer once connected. Setup reuses models whose SHA-256 checksums already match. |
 
-## Verificación
+## Verification
 
-La validación en Linux incluyó las pruebas de perfiles, deduplicación, IPC, eventos y prioridad manual. También se compiló la UI, se procesó texto mediante RapidOCR y se sintetizó WAV en ambos idiomas. Se probó la captura de una ROI de 80 × 60 sobre una fuente PipeWire de 160 × 120. Con Mesa lavapipe, Xvfb y un proceso Vulkan de 64 bits se cargaron los tres shaders y se comprobó el cambio de píxeles en caliente. La biblioteca i686 se compiló en modo cruzado. La instalación se ejercitó con directorios aislados y un sustituto del gestor de servicios; la unidad se comprobó con systemd-analyze. Al reinstalar y desinstalar se conservaron un perfil por AppID y la configuración de vkBasalt preexistente. En una prueba integral del endpoint de RetroArch, una imagen con «Continuar la misión» produjo ese texto y un WAV de 22.050 Hz. Las dos etapas del preset Slang también se compilaron y validaron como SPIR-V.
+Linux validation covered profiles, deduplication, IPC, events, and manual read priority. It also built the UI, recognized text with RapidOCR, and synthesized WAV audio in both languages. The capture test cropped an 80 × 60 region from a 160 × 120 PipeWire source. With Mesa lavapipe, Xvfb, and a 64-bit Vulkan process, the three shaders loaded and changed pixels during play. The i686 library was cross-compiled. Installation was tested in isolated directories with a substitute service manager, and the unit was checked with systemd-analyze. Reinstalling and uninstalling preserved an AppID profile and pre-existing vkBasalt settings. An end-to-end RetroArch test recognized a Spanish prompt meaning “Continue the mission” and produced a 22,050 Hz WAV. Both Slang preset stages were compiled and validated as SPIR-V.
 
-Para aceptar en hardware, abre un título Vulkan nativo, uno Proton/DXVK, uno Proton/VKD3D y una ROM de EmuDeck. En cada uno comprueba el AppID antes y después de abrir el QAM, modifica la lupa, usa F8 y prueba un cambio de subtítulos. Registra versión de SteamOS/Decky, arquitectura y backend de captura. Compara tiempos de frame y consumo con monitorización apagada y encendida en la misma escena. Queda pendiente esta validación física, incluida la reproducción por altavoces y la ejecución Vulkan de 32 bits.
+For hardware acceptance, launch a native Vulkan game, a Proton/DXVK game, a Proton/VKD3D game, and an EmuDeck ROM. In each case, check the AppID with the Quick Access Menu open and closed. Adjust the magnifier, trigger F8, and verify a subtitle change. Record SteamOS and Decky versions, game architecture, and capture backend. Compare frame times and power consumption in the same scene with automatic reading on and off. Physical validation, including speaker playback and 32-bit Vulkan execution, is pending.
 
-## Desinstalar
+## Uninstall
 
 ```bash
 ./scripts/uninstall-steamos.sh
 ```
 
-Se conservan los perfiles en `~/.config/visiondeck/profiles/`. Retira también la opción de lanzamiento de Steam y el argumento adicional de RetroArch de los accesos directos que configuraste. Si instalaste el plugin desde Decky y ese directorio lo gestiona Loader, elimínalo desde sus ajustes.
+Your profiles remain in `~/.config/visiondeck/profiles/`. Remove the Steam launch option and the additional RetroArch argument from any shortcuts you configured. If Decky manages the plugin directory, remove VisionDeck from Decky settings.
 
-## Instalación desde el código fuente
+## Install from source
 
-Desde Steam, elige **Encendido → Cambiar a escritorio**. Abre la carpeta del repositorio en Dolphin, haz clic derecho y elige **Abrir terminal aquí**.
+In Steam, select **Power → Switch to Desktop**. Open the repository folder in Dolphin, right-click, and choose **Open Terminal Here**.
 
 ```bash
 ./scripts/install-steamos.sh
@@ -116,15 +116,15 @@ systemctl --user status visiondeck-daemon.service --no-pager
 ~/.local/share/visiondeck/venv/bin/visiondeck health
 ```
 
-El script verifica las bibliotecas nativas, prepara Python 3.12 y el entorno virtual, instala RapidOCR y descarga el reconocedor latino y las voces española e inglesa. Los modelos llevan SHA-256 y las voces incluyen sus fichas. Si hay npm, compila el panel con el lockfile. En los demás casos instala el frontend ya compilado. Puedes repetir la instalación para actualizar conservando los perfiles.
+The script verifies native libraries, sets up Python 3.12 and a virtual environment, installs RapidOCR, and downloads the Latin-script recognizer and the English and Spanish voices. Model downloads are checked against SHA-256 hashes, and the installer retrieves the voice model cards. If npm is available, it builds the panel using the lockfile. Otherwise, it uses the bundled build. You can rerun the installer to update while keeping your profiles.
 
-| Ruta bajo tu directorio personal | Contenido |
+| Path under your home directory | Contents |
 |---|---|
-| `.local/share/visiondeck/` | Entorno, modelos, shaders, lanzador y VisionDeck.zip |
-| `.config/visiondeck/profiles/` | Excepciones globales y por juego |
-| `.config/vkBasalt/visiondeck.conf` | Configuración de shaders propia |
-| `.local/share/vulkan/implicit_layer.d/visiondeck-*.json` | Manifiestos de 32 y 64 bits |
-| `.config/systemd/user/visiondeck-daemon.service` | Servicio de usuario |
-| `homebrew/plugins/VisionDeck/` | Plugin de acceso rápido |
+| `.local/share/visiondeck/` | Environment, models, shaders, launcher, and VisionDeck.zip |
+| `.config/visiondeck/profiles/` | Global and per-game overrides |
+| `.config/vkBasalt/visiondeck.conf` | VisionDeck shader configuration |
+| `.local/share/vulkan/implicit_layer.d/visiondeck-*.json` | 32-bit and 64-bit manifests |
+| `.config/systemd/user/visiondeck-daemon.service` | User service |
+| `homebrew/plugins/VisionDeck/` | Quick Access Menu plugin |
 
-Si el instalador indica que Decky gestiona el directorio de plugins, activa su **Developer mode** y usa **Install plugin from ZIP** con `~/.local/share/visiondeck/VisionDeck.zip`. Regresa a Game Mode o recarga el plugin desde los ajustes de Decky.
+If the installer says Decky manages the plugin directory, turn on **Developer mode** and use **Install plugin from ZIP** with `~/.local/share/visiondeck/VisionDeck.zip`. Return to Gaming Mode or reload the plugin from Decky settings.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 [[ $EUID != 0 && $(uname -m) == x86_64 ]] || {
-    echo "Ejecuta como usuario de SteamOS x86_64." >&2
+    echo "Run this installer as a user on x86_64 SteamOS." >&2
     exit 1
 }
 repo=$(cd -- "$(dirname -- "$0")/.." && pwd)
@@ -29,7 +29,7 @@ if [[ ! -x $uv ]]; then
     install -m755 "$scratch/uv-x86_64-unknown-linux-gnu/uv" "$uv"
 fi
 export UV_PYTHON_INSTALL_DIR="$data/python" UV_CACHE_DIR="$data/cache"
-echo "Preparando el servicio y las voces…"
+echo "Setting up the service and speech models…"
 mkdir -p "$data/environments"
 environment=$(mktemp -d "$data/environments/install.XXXXXXXX")
 cleanup() {
@@ -88,5 +88,5 @@ else
     systemctl --user disable --now "$service" || true
     rm -f -- "$data/venv"
 fi
-echo "El servicio de VisionDeck no pudo iniciarse." >&2
+echo "The VisionDeck service could not start." >&2
 exit 1

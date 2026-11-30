@@ -60,8 +60,8 @@ def desktop_launcher(url: str, revision: str) -> str:
     return f"""#!/usr/bin/env xdg-open
 [Desktop Entry]
 Type=Application
-Name=Instalar VisionDeck
-Comment=Instalá VisionDeck en Steam Deck
+Name=Install VisionDeck
+Comment=Install VisionDeck on Steam Deck
 Icon=preferences-desktop-accessibility
 Terminal=false
 Exec=bash -c "echo {bootstrap} | base64 -d | bash -s -- {url} {revision}"
@@ -85,7 +85,7 @@ def main() -> None:
     runtime.chmod(0o644)
     revision = hashlib.sha256(runtime.read_bytes()).hexdigest()
     url = f"https://github.com/Muscian/VIPG/releases/download/v{version}/{runtime.name}"
-    launcher = release / "Instalar-VisionDeck.desktop"
+    launcher = release / "Install-VisionDeck.desktop"
     launcher.write_text(desktop_launcher(url, revision), encoding="utf-8")
     launcher.chmod(0o755)
 

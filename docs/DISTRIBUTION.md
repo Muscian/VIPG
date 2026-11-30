@@ -1,27 +1,27 @@
-# Preparar una versión de VisionDeck
+# Build a VisionDeck release
 
-Desde la raíz del repositorio, con Python 3.12 y Node.js instalados:
+Run from the repository root with Python 3.12 and Node.js installed.
 
 ```bash
 python3 scripts/package-distribution.py build/distribution
 ```
 
-El comando requiere un directorio de salida que aún no exista. El directorio `release` contiene tres archivos.
+Choose a destination directory that does not already exist. The `release` directory contains three files.
 
-| Archivo | Uso |
+| File | Purpose |
 |---|---|
-| `Instalar-VisionDeck.desktop` | Descarga para el jugador en modo Escritorio |
-| `VisionDeck-SteamOS.tar.gz` | Paquete que el lanzador descarga y verifica |
-| `VisionDeck-Decky.zip` | Instalación de prueba desde Decky con **Install plugin from ZIP** |
+| `Install-VisionDeck.desktop` | Desktop Mode launcher |
+| `VisionDeck-SteamOS.tar.gz` | Runtime package that the launcher downloads and verifies |
+| `VisionDeck-Decky.zip` | Decky test package for **Install plugin from ZIP** |
 
-Para publicar, subí los tres archivos como adjuntos de la misma release. La etiqueta debe coincidir con `adapters/ui-decky/package.json` y llevar el prefijo `v`. Para esta primera alfa, la etiqueta es `v0.2.0-alpha.1`. Marcala como pre-release. Los dos primeros adjuntos deben mantener su nombre, porque el lanzador verifica una URL y un hash específicos.
+Attach all three files to the same GitHub release. Use the version in `adapters/ui-decky/package.json` with a `v` prefix. For this alpha, use `v0.2.0-alpha.1` and mark it as a prerelease. Keep the launcher and runtime filenames as generated. The launcher verifies the runtime package against the checksum embedded at build time.
 
-Para probar el instalador antes de publicar, copiá el lanzador y el archivo tar de la misma compilación a la carpeta **Descargas** de la Deck. Al abrir el lanzador, toma el archivo local si coincide su SHA-256.
+To test before publishing, copy the launcher and tarball from the same build to **Downloads** on the Steam Deck. The launcher uses the local package if the SHA-256 checksum matches.
 
-## Catálogo de Decky
+## Decky Plugin Store
 
-El árbol generado en `decky-source` contiene los manifiestos, el código del panel, la licencia y el paquete del servicio. Publicalo en una rama de distribución y usá su commit público como el submódulo `plugins/VisionDeck` del catálogo. Para una nueva versión, volvé a generar el árbol después de actualizar la versión de Python y la de npm.
+The generated `decky-source` tree contains the manifests, panel source, license notices, and service package. Push it to a distribution branch and pin its public commit as the `plugins/VisionDeck` submodule in the Decky catalog. For another release, update the Python and npm versions and regenerate the tree.
 
-La [plantilla de altas](https://github.com/SteamDeckHomebrew/decky-plugin-database/blob/main/.github/PULL_REQUEST_TEMPLATE/plugin_addition.md) pide indicar cuáles de las dependencias son nativas, verificar el funcionamiento en Stable y Beta, y reservar el casillero de Preview para el informe de un tercero. Los binarios de Vulkan y captura de VisionDeck están enlazados dinámicamente. El [README del complemento](DECKY.md) incluye el recorrido de prueba para quienes revisen el PR.
+The store's submission template asks which dependencies are native and whether the plugin works on SteamOS Stable and Beta. The Vulkan and capture libraries are dynamically linked, so reserve the Preview checkbox for a third-party test report. The plugin README describes the test flow. [Submission template](https://github.com/SteamDeckHomebrew/decky-plugin-database/blob/main/.github/PULL_REQUEST_TEMPLATE/plugin_addition.md) · [Plugin README](DECKY.md)
 
-Para retirar el complemento, usá los ajustes de Decky. Si además querés retirar el servicio instalado en tu cuenta, ejecutá `scripts/uninstall-steamos.sh` desde el código fuente. Los perfiles se conservan.
+Use Decky settings to remove the plugin. To remove the user service as well, run `scripts/uninstall-steamos.sh` from the source tree. Your profiles are preserved.

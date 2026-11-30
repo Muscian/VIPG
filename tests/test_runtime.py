@@ -17,7 +17,7 @@ def rt(tmp_path: Path) -> Runtime:
     capture = AsyncMock()
     capture.capture.return_value = Image.new("RGB", (80, 30), "white")
     ocr = Mock()
-    ocr.recognize.return_value = "Continuar"
+    ocr.recognize.return_value = "Continue"
     context = Mock()
     context.current.return_value = "steam-22"
     context.hotkey.return_value = False
@@ -28,7 +28,7 @@ async def test_continuous_skips_ocr_manual_repeats(rt: Runtime) -> None:
     assert (await rt.read(False))["status"] == "queued"
     assert (await rt.read(False))["status"] == "unchanged"
     assert rt.ocr.recognize.call_count == 1
-    assert (await rt.read(True))["text"] == "Continuar"
+    assert (await rt.read(True))["text"] == "Continue"
     assert rt.speech.speak.await_count == 2
 
 
@@ -67,9 +67,9 @@ async def test_ipc_and_ws(rt: Runtime) -> None:
         res = await c.post("/v1/preset", json={"key": "steam-22", "name": "magnifier"})
         assert (await res.json())["profile"]["visual"]["magnifier"]["enabled"]
         res = await c.post("/v1/read", json={"full": True})
-        assert (await res.json())["text"] == "Continuar"
+        assert (await res.json())["text"] == "Continue"
         assert rt.capture.capture.await_args.args[0].width == 1
-        rt.capture.capture.side_effect = RuntimeError("No hay sesión gráfica")
+        rt.capture.capture.side_effect = RuntimeError("No graphical session")
         assert (await c.post("/v1/read", json={})).status == 503
         assert (await c.post("/v1/speak", json={"text": "Hola"})).status == 200
         assert (await c.post("/v1/cancel", json={})).status == 200
@@ -90,7 +90,7 @@ async def test_retroarch_local_image_only(rt: Runtime) -> None:
             )
         ).status == 403
         assert (await (await c.post("/retroarch", json=data)).json()) == {
-            "text": "Continuar"
+            "text": "Continue"
         }
         rt.capture.capture.assert_not_awaited()
 

@@ -28,7 +28,7 @@ if [[ -d $HOME/homebrew/plugins && -w $HOME/homebrew/plugins && ( ! -e $plugin |
     mkdir -p "$plugin"
     cp -R "$stage/." "$plugin/"
 else
-    echo "Decky: instala el ZIP $data/VisionDeck.zip desde sus ajustes de desarrollador cuando Decky esté disponible."
+    echo "After installing Decky Loader, install $data/VisionDeck.zip from its developer settings."
 fi
-echo "Opciones de lanzamiento de Steam: ENABLE_VKBASALT=1 \"$data/launch\" %command%"
-echo "Configurar RetroArch: \"$data/emudeck\""
+echo "Steam launch options: ENABLE_VKBASALT=1 \"$data/launch\" %command%"
+echo "Set up RetroArch: \"$data/emudeck\""

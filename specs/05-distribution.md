@@ -1,24 +1,24 @@
-# Distribución en Steam Deck
+# Steam Deck distribution
 
-VisionDeck tiene dos entradas de instalación para SteamOS x86_64. Ambas preparan el mismo servicio, las mismas voces y las capas Vulkan de 32 y 64 bits en la cuenta del jugador. La primera instalación necesita internet. Los perfiles siguen en el directorio de configuración del usuario.
+VisionDeck has two installation entry points for x86_64 SteamOS. Both prepare the same user service, speech models, and 32-bit and 64-bit Vulkan layers. First-time setup requires internet access. Profiles stay in the user's configuration directory.
 
-## Modo Escritorio
+## Desktop Mode
 
-La descarga pública ofrece un lanzador **Instalar VisionDeck** que se abre desde Dolphin. El asistente pide confirmación, indica que la descarga puede tardar unos minutos y verifica el SHA-256 del paquete de esa versión antes de extraerlo. Tras iniciar el servicio, ofrece una prueba de voz y un enlace a la guía de uso. Si falla, muestra el registro y permite reintentar abriendo el mismo archivo. La instalación de Decky Loader se hace por separado.
+The **Install VisionDeck** launcher opens from Dolphin. It asks for confirmation, shows progress during downloads, and verifies the release package's SHA-256 checksum before extracting it. After starting the service, it offers a voice test and links to the installation guide. A failed setup shows the log path. Reopening the launcher retries setup. Decky Loader has its own installer.
 
-## Modo Juego
+## Gaming Mode
 
-Con Decky Loader instalado, el jugador abre VisionDeck desde el botón **…** y elige **Preparar VisionDeck**. El ZIP incluye los archivos del servicio y el instalador de usuario. El panel permite reintentar, probar la voz y consultar la opción de lanzamiento que corresponde a su cuenta. Cada juego activa su propia capa Vulkan tal como describe la [especificación de SteamOS](04-steamos-constraints.md).
+With Decky Loader installed, the player opens VisionDeck with the **…** button and selects **Set up VisionDeck**. The ZIP includes the service files and user installer. The panel provides a retry action, a voice test, and the launch option for the current user account. The Vulkan layer is enabled separately for each game. [SteamOS specification](04-steamos-constraints.md)
 
-El paquete de tienda vive en un árbol generado con los archivos que el compilador de Decky espera en la raíz. El código se mantiene en este repositorio. El submódulo del catálogo apunta a una revisión pública concreta del árbol generado.
+The generated store tree puts the required files at the root for the Decky builder. The source is maintained in this repository. The catalog submodule pins a public commit of the generated tree.
 
-## Aceptación
+## Acceptance
 
-| Prueba | Resultado esperado |
+| Test | Expected result |
 |---|---|
-| Instalación de Escritorio en una cuenta nueva | Desde Dolphin, confirmar la instalación y oír la prueba de voz sin abrir Konsole. Probar con texto ampliado en Plasma. |
-| Instalación de Decky en modo Juego | Con Decky ya instalado, completar la preparación y probar la voz usando el mando. |
-| Red desconectada y reconectada | Mostrar el error y el registro. Al recuperar internet, el mismo botón completa la preparación sin borrar perfiles. |
-| Actualización desde una instalación anterior | Conservar perfiles y rutas del lanzador. La versión nueva queda registrada cuando el servicio responde. |
-| Juego Vulkan | Agregar la opción indicada al juego, volver a iniciarlo y comprobar que se aplica un preset desde el panel. |
-| Revisión de Decky | Reproducir el recorrido en SteamOS Preview por las bibliotecas nativas dinámicas. Registrar también pruebas propias en Stable y Beta. |
+| Desktop Mode on a fresh account | Confirm setup in Dolphin and hear the voice test without opening Konsole. Verify the dialogs with enlarged text in Plasma. |
+| Decky in Gaming Mode | With Decky Loader present, use the controller to set up VisionDeck and test the voice. |
+| Disconnect and reconnect the network | Show the error and log path. Once reconnected, retry setup and verify profiles are intact. |
+| Update an earlier installation | Keep profiles and launcher paths. Record the new version once the service responds. |
+| Vulkan game | Add the indicated launch option, restart the game, and verify a preset applies from the panel. |
+| Decky review | Test on SteamOS Preview because the package includes dynamically linked native libraries. Record maintainer tests on Stable and Beta as well. |

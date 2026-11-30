@@ -1,9 +1,9 @@
-# SteamOS, aislamiento y rendimiento
+# SteamOS isolation and performance
 
-La instalación reside en el home del usuario (habitualmente /home/deck), con configuración bajo ~/.config, aplicación y modelos bajo ~/.local/share y servicio systemd de usuario. El socket y archivos efímeros se guardan en el directorio de ejecución del usuario. El instalador no modifica /usr ni requiere desactivar steamos-readonly. Respeta instalaciones de Decky ajenas y perfiles al desinstalar.
+VisionDeck installs within the user's home directory, usually `/home/deck`. Configuration lives in `~/.config`, the app and models live in `~/.local/share`, and systemd runs the service as the user. The socket and temporary runtime files live in the user's runtime directory. The installer leaves `/usr` and the SteamOS read-only setting alone. Uninstallation preserves profiles and independent Decky installations.
 
-La capa gráfica se activa por juego y debe coincidir con la arquitectura del proceso Vulkan. Steam Input puede mapear F8 en un botón trasero. Gamescope expone el AppID por Xwayland y un nodo de vídeo PipeWire cuando la sesión lo permite. Se puede proporcionar un nodo explícito. En escritorio se admiten grim o captura X11. Los errores se exponen en health y en la UI.
+The Vulkan layer is enabled per game and must match the process architecture. Steam Input can map F8 to a rear button. Gamescope provides the AppID through Xwayland and exposes a PipeWire video node when the session supports it. You can also specify a node directly. Desktop Mode supports grim or X11 capture. The health endpoint and panel report errors.
 
-Se reutiliza el motor OCR y se limita su paralelismo. Un único ciclo continuo evita solapar OCR. Solo se guardan parámetros y perfiles; imágenes y texto reconocido permanecen en memoria. La capa no realiza I/O de archivos por píxel. La latencia real y el impacto en batería se miden en hardware con lectura automática encendida y apagada; no se asigna un presupuesto verificado sin medición. Para juegos con anti-cheat, consultar las condiciones del título y omitir la capa cuando corresponda.
+The reader reuses the OCR engine with limited parallelism. A single continuous loop keeps OCR jobs from overlapping. VisionDeck saves parameters and profiles and keeps images and recognized text in memory. The Vulkan layer avoids file I/O per pixel. Measure latency and battery impact on hardware with automatic reading enabled and disabled before committing to a performance budget. Check the game's anti-cheat requirements before enabling the Vulkan layer.
 
-El [flujo de distribución](05-distribution.md) documenta el instalador gráfico, el paquete de Decky y sus pruebas de aceptación.
+The distribution specification covers the graphical installer, Decky package, and acceptance tests. [Distribution specification](05-distribution.md)

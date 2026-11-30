@@ -1,10 +1,10 @@
-# Añadir un adaptador
+# Add an adapter
 
-El Core conserva el perfil y sus reglas. El runtime trabaja contra los Protocol de `visiondeck_ports`. Cada implementación concreta se elige en `apps/daemon/server.py` mediante `compose()`. Un despliegue alternativo puede construir su propio Runtime con las mismas interfaces.
+Core owns the profile and its rules. The runtime uses the protocols defined by `visiondeck_ports`. The `compose()` function in `apps/daemon/server.py` selects the implementations. Other deployments can create a Runtime with the same interfaces.
 
-## OCR alternativo con Tesseract
+## Use Tesseract for OCR
 
-Crea un paquete en `adapters/ocr-tesseract` y registra su nombre importable en `tool.setuptools.package-dir` y en `packages`. Este adaptador usa el ejecutable Tesseract con los diccionarios español e inglés instalados en el entorno correspondiente.
+Create a package in `adapters/ocr-tesseract` and register its import name in `tool.setuptools.package-dir` and `packages`. This adapter uses the Tesseract executable with the Spanish and English language packages installed.
 
 ```python
 import io
@@ -22,11 +22,11 @@ class TesseractOCR:
         return result.stdout.decode("utf-8").strip()
 ```
 
-Importa `TesseractOCR` en la raíz de composición y pasa `TesseractOCR()` como parámetro `ocr` de Runtime. El orquestador llama a `recognize` en un hilo de trabajo y mantiene la deduplicación, la cola de voz y los errores de IPC. El adaptador debe devolver una cadena vacía cuando la imagen carezca de texto.
+Import `TesseractOCR` in the composition root and pass `TesseractOCR()` as Runtime's `ocr` argument. The runtime calls `recognize` on a worker thread and continues to handle deduplication, speech queuing, and IPC errors. Return an empty string when the image contains no text.
 
-## Otra UI por IPC
+## Connect another UI over IPC
 
-Este cliente de escritorio usa el mismo protocolo que Decky. Obtiene la identidad del perfil antes de enviar la modificación para que un cambio de juego concurrente genere 409.
+This desktop client uses the same protocol as Decky. It reads the profile key before sending a change so that a concurrent game switch returns HTTP 409.
 
 ```python
 import asyncio
@@ -43,38 +43,38 @@ async def set_zoom() -> None:
 asyncio.run(set_zoom())
 ```
 
-Una UI con WebSocket recibe el estado inicial y los cambios por `/v1/events`. Tras una desconexión, abre otro socket o consulta `/v1/state`. Una UI escrita en otro lenguaje sólo necesita HTTP sobre Unix. Para cambiar ese transporte, expón una interfaz local con control de acceso equivalente y conserva el contrato de operaciones.
+A WebSocket client receives the initial state and subsequent changes from `/v1/events`. After disconnection, reconnect or read `/v1/state`. A client in another language needs HTTP over a Unix socket. If you change the transport, expose a local interface with equivalent access control and preserve the operation contracts.
 
-## Otro backend gráfico
+## Use another graphics backend
 
-Implementa `apply(config: VisualFilterConfig) -> None`. Las coordenadas son fracciones del framebuffer y el origen está arriba a la izquierda. Una zona combina su rectángulo, contraste, saturación e inversión. Los campos `magnifier.source` y `destination` definen geometría independiente. Al desactivar el maestro, el renderizador debe devolver la imagen original.
+Implement `apply(config: VisualFilterConfig) -> None`. Coordinates are fractions of the framebuffer, measured from the upper-left corner. A zone combines a rectangle, contrast, saturation, and inversion. The `magnifier.source` and `magnifier.destination` fields define independent rectangles. With the main switch off, return the original image.
 
-Para Windows/ReShade puedes implementar un add-on que reciba el estado por una named pipe del usuario y actualice los uniforms de los efectos mediante la API de ReShade. El host Windows debe proporcionar su propia captura, detección del proceso y transporte. Los perfiles y las pruebas del Core son reutilizables. El adapter de vkBasalt sirve como ejemplo de traducción completa del modelo al shader.
+On Windows, a ReShade add-on could receive state over a user-owned named pipe and update effect uniforms through the ReShade API. The Windows host must provide capture, process detection, and transport. It can reuse the profiles and Core tests. The vkBasalt adapter shows how to map the full model onto shader inputs.
 
-### ABI de uniforms de vkBasalt
+### vkBasalt uniform layout
 
-El daemon reemplaza `visiondeck.bin` atómicamente. Tiene exactamente doce vectores float4 IEEE-754 little-endian. La capa consulta un snapshot completo cada 50 ms como máximo por hilo, y copia el vector solicitado al uniform de vkBasalt. Un archivo ausente antes de la primera lectura deja el maestro apagado.
+The daemon atomically replaces `visiondeck.bin`. The file holds exactly twelve little-endian IEEE 754 float4 vectors. The layer reads a complete snapshot at most once every 50 ms per thread and copies the requested vector to the vkBasalt uniform. If the file is missing before the first read, the main switch remains off.
 
-| Slot | Contenido en orden x, y, z, w |
+| Slot | Contents in x, y, z, w order |
 |---|---|
-| 0 | maestro, contraste, saturación, inversión |
-| 1 | intensidad de bordes, kernel (0 Sobel, 1 Laplaciano), color (0–3), oscurecimiento exterior |
-| 2 | cantidad de zonas, lupa activa, zoom, reservado |
-| 3–4 | rectángulo fuente y rectángulo destino |
-| 5–10 | por zona, rectángulo seguido de contraste, saturación, inversión, reservado |
-| 11 | reservado |
+| 0 | Main switch, contrast, saturation, inversion |
+| 1 | Edge intensity, kernel (0 Sobel, 1 Laplacian), color correction (0–3), outside dimming |
+| 2 | Zone count, magnifier enabled, zoom, reserved |
+| 3–4 | Source rectangle and destination rectangle |
+| 5–10 | For each zone, a rectangle followed by contrast, saturation, inversion, and a reserved value |
+| 11 | Reserved |
 
-La versión de vkBasalt está fijada por commit en `scripts/build-native.sh`. La extensión consiste en `live.patch` y `live_uniform.hpp`. Las bibliotecas incluidas se construyeron con GCC 10 sobre Debian bullseye, headers Vulkan y SPIR-V de bookworm y libstdc++ enlazada estáticamente. El capturador enlaza GStreamer 1.x y solicita buffers BGRx/BGRA/RGBx/RGBA. El proceso Python recibe sólo los píxeles de la ROI.
+`scripts/build-native.sh` pins vkBasalt to a commit. The extension consists of `live.patch` and `live_uniform.hpp`. The bundled libraries were built with GCC 10 on Debian Bullseye, Vulkan and SPIR-V headers from Bookworm, and a statically linked libstdc++. The capture library links GStreamer 1.x and requests BGRx, BGRA, RGBx, or RGBA buffers. The Python process receives only the pixels in the region of interest.
 
-Para reconstruir en un SDK Linux x86_64 multilib, prepara g++, Meson, Ninja, pkg-config, glslangValidator, headers de Vulkan y SPIR-V, X11 de ambas arquitecturas y desarrollo de GStreamer app/video. Ejecuta desde la raíz:
+To rebuild on a multilib x86_64 Linux SDK, install g++, Meson, Ninja, pkg-config, glslangValidator, Vulkan and SPIR-V headers, X11 development files for both architectures, and GStreamer app and video development files. Run from the repository root.
 
 ```bash
 ./scripts/build-native.sh "$PWD/build/native"
 file build/native/{x86_64,i686}/libvisiondeck_vkbasalt.so
 ```
 
-El SDK necesita cabeceras visibles también para la compilación cruzada. `PKG_CONFIG_LIBDIR_I686` permite elegir el directorio de metadatos de X11 de 32 bits. El directorio de salida queda separado de los binarios distribuidos. Al actualizar esos binarios, regenera `scripts/native.sha256` y repite la prueba visual de cambios en caliente.
+Make the SDK headers available to the cross-compiler. Set `PKG_CONFIG_LIBDIR_I686` if you need to point to the 32-bit X11 pkg-config files. The build writes to a separate directory from the shipped binaries. When replacing those binaries, regenerate `scripts/native.sha256` and verify that changing filters still works during play.
 
-## Verificar un adaptador
+## Verify an adapter
 
-Prueba primero el contrato aislado y luego sustitúyelo en `Runtime` mediante inyección. Las pruebas de `tests/test_runtime.py` muestran la captura, OCR y voz con dobles y prueban los endpoints HTTP y WebSocket reales. Para un capturador verifica esquinas, ROIs de un píxel, cambio de resolución y liberación del stream al apagar el modo continuo. En voz verifica además que una petición manual cancele la síntesis y el audio en curso.
+Test the contract in isolation, then inject the adapter into `Runtime`. `tests/test_runtime.py` uses test doubles for capture, OCR, and speech and exercises real HTTP and WebSocket endpoints. For capture, test screen corners, one-pixel regions, resolution changes, and stream cleanup when continuous mode is disabled. For speech, verify that a manual read cancels synthesis and playback already in progress.
