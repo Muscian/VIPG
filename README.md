@@ -1,55 +1,47 @@
 # VisionDeck
 
-VisionDeck ayuda a jugadores con baja visión a ampliar una parte del juego, distinguir bordes y escuchar texto en pantalla. Su primera plataforma es Steam Deck. El OCR y la síntesis de voz funcionan en el dispositivo después de instalar los modelos.
+VisionDeck is an open-source alpha for playing games with low vision on Steam Deck. I'm a developer and a player with a visual impairment. I started VisionDeck because I wanted a simple way to get back to my favorite games. I want to share what helps me with anyone who might need it too.
 
-## Inicio rápido en Steam Deck
+VisionDeck can magnify part of the screen, boost contrast, enhance edges, and read on-screen text aloud. After you download the models, text recognition and speech run on the Deck.
 
-En Modo Escritorio, abre Konsole en la raíz de esta copia del repositorio y ejecuta:
+— Lucas Musciano
 
-```bash
-./scripts/install-steamos.sh
-~/.local/share/visiondeck/venv/bin/visiondeck health
-```
+## Install on Steam Deck
 
-En las propiedades del juego, pega esta línea en **Opciones de lanzamiento**. El instalador imprime la ruta correspondiente si usas otra cuenta.
+- **Desktop Mode.** Download the alpha launcher and its SteamOS package into Downloads. Open **Install VisionDeck**, select **Install or update**, then choose **Test voice**. [Alpha downloads and instructions](https://github.com/Muscian/VIPG/tree/visiondeck-alpha-review)
+- **Gaming Mode.** If you have Decky Loader, install the VisionDeck ZIP from Decky's developer settings. Open **… → Decky → VisionDeck** and select **Set up VisionDeck**. The Decky Plugin Store listing is pending. [Decky test package](https://github.com/Muscian/VIPG/blob/visiondeck-alpha-review/downloads/VisionDeck-Decky.zip)
 
-```text
-ENABLE_VKBASALT=1 "/home/deck/.local/share/visiondeck/launch" %command%
-```
+The [installation guide](docs/INSTALLATION_STEAM_DECK.md) covers controller navigation, enabling filters for a game, and troubleshooting. If you try the alpha, tell us which game you used and where you got stuck. [Issue tracker](https://github.com/Muscian/VIPG/issues)
 
-Abre **… → Decky → VisionDeck**, selecciona **Alto contraste** y pulsa **Leer región ahora**. Asigna F8 a un botón trasero desde Steam Input para leer con el menú cerrado. El perfil inicial tiene los filtros y la lectura continua apagados.
-
-[Instalación, diagramas, EmuDeck y solución de problemas](docs/INSTALLATION_STEAM_DECK.md)
-
-## Arquitectura
+## Architecture
 
 ```text
- Decky QAM ── puente Python ──┐
- CLI / otras interfaces ─────┴── HTTP + WebSocket / socket Unix
- RetroArch AI Service ────────── HTTP / 127.0.0.1:17865
+ Decky QAM ── Python bridge ──┐
+ CLI / other interfaces ──────┴── HTTP + WebSocket / Unix socket
+ RetroArch AI Service ─────────── HTTP / 127.0.0.1:17865
                                       │
                                apps/daemon
-                         perfil activo y lectura
+                         active profile and reader
                             /               \
            packages/core                   packages/ports
-           perfiles, ROI, eventos           contratos tipados
+           profiles, ROI, events           typed contracts
                                                   │
                          ┌─────────────┬──────────┼───────────┐
                       vkBasalt      PipeWire   RapidOCR     Piper
                       RetroArch     grim/X11   ONNX CPU     espeak-ng
-                         + contexto Gamescope, Steam Input y X11
+                         + Gamescope, Steam Input and X11 context
 ```
 
-El panel permite ajustar filtros durante la partida. La extensión incluida de vkBasalt lee uniforms compartidos por los tres shaders. El lector compara primero los píxeles de la región y luego el texto reconocido. Cada juego conserva sus excepciones sobre el perfil global.
+The panel adjusts filters during play. The bundled vkBasalt extension reads uniforms shared by the three shaders. The reader compares pixels in the selected region before comparing recognized text. Each game stores overrides to the global profile.
 
-| Componente | Entrada |
+| Component | Reference |
 |---|---|
-| Arquitectura, contratos y aceptación | [Especificaciones](specs/01-architecture.md) · [IPC](specs/02-ipc-protocol.md) · [Funciones](specs/03-accessibility-features.md) · [SteamOS](specs/04-steamos-constraints.md) |
-| Modelos y perfiles | [Esquema JSON](specs/profile.schema.json) · [Sobreescrituras](specs/profile-override.schema.json) |
-| Adaptadores y compilación | [Guía de extensión](docs/EXTENDING_FRAMEWORKS.md) |
-| Pruebas realizadas y escenarios físicos pendientes | [Verificación](docs/INSTALLATION_STEAM_DECK.md#verificación) |
+| Architecture, contracts, and acceptance | [Architecture](specs/01-architecture.md) · [IPC](specs/02-ipc-protocol.md) · [Accessibility](specs/03-accessibility-features.md) · [SteamOS](specs/04-steamos-constraints.md) |
+| Models and profiles | [Profile schema](specs/profile.schema.json) · [Override schema](specs/profile-override.schema.json) |
+| Adapters and builds | [Extension guide](docs/EXTENDING_FRAMEWORKS.md) |
+| Completed tests and pending hardware checks | [Verification](docs/INSTALLATION_STEAM_DECK.md#verification) |
 
-## Desarrollo
+## Development
 
 ```bash
 python3 -m venv .venv
@@ -58,10 +50,14 @@ python3 -m venv .venv
 (cd adapters/ui-decky && npm ci && npm run build)
 ```
 
+## Build a release
+
+The distribution guide covers the installer and Decky package. The distribution specification describes the installation flows and acceptance tests. [Distribution guide](docs/DISTRIBUTION.md) · [Distribution specification](specs/05-distribution.md)
+
 ## Roadmap
 
-- **Esta versión** incluye lectura manual y de subtítulos, perfiles por juego, tres shaders en caliente, CLI, plugin de Decky e integración con RetroArch.
-- **Siguiente hito** es completar la matriz física en Steam Deck LCD/OLED con Vulkan nativo, DXVK, VKD3D y EmuDeck y publicar mediciones de latencia y batería.
-- **Extensiones previstas** incluyen captura Wayland mediante portal con consentimiento, adaptador Windows/ReShade y motores OCR alternativos.
+- **This alpha** includes manual and automatic subtitle reading, per-game profiles, three shaders adjustable during play, a CLI, a Decky plugin, and RetroArch integration.
+- **Next** is testing native Vulkan, DXVK, VKD3D, and EmuDeck on LCD and OLED Steam Decks and publishing latency and battery measurements.
+- **Future work** includes consent-based Wayland portal capture, a Windows/ReShade adapter, and alternative OCR engines.
 
-El código propio usa la licencia MIT. Las bibliotecas nativas derivadas, el código de Decky y los modelos conservan sus licencias de origen. [Licencia](LICENSE) · [Avisos de terceros](docs/THIRD_PARTY.md)
+VisionDeck's own code uses the MIT license. Bundled native libraries, Decky code, and models retain their original licenses. [License](LICENSE) · [Third-party notices](docs/THIRD_PARTY.md)

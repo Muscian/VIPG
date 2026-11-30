@@ -9,7 +9,7 @@ class SteamContext:
     def __init__(self) -> None:
         self.displays: dict[str, Any] = {}
         self.next_connect = 0.0
-        self.status = "Esperando sesión gráfica"
+        self.status = "Waiting for a graphical session"
 
     def _connect(self) -> None:
         from Xlib import XK, X, display
@@ -32,7 +32,7 @@ class SteamContext:
                 code = d.keysym_to_keycode(XK.string_to_keysym("F8"))
 
                 def grab_error(error: Any, request: Any) -> int:
-                    self.status = "F8 ocupado en X11"
+                    self.status = "F8 is already in use on X11"
                     return 1
 
                 self.status = "F8"

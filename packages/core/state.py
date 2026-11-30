@@ -25,7 +25,7 @@ def valid_key(key: str) -> str:
     if not isinstance(key, str) or not re.fullmatch(
         r"global|steam-[0-9]{1,20}|exe-[a-zA-Z0-9_. +()-]{1,120}", key
     ):
-        raise ValueError("Identificador de perfil inválido")
+        raise ValueError("Invalid profile ID")
     return key
 
 
@@ -54,7 +54,7 @@ class ProfileStore:
         try:
             data = json.loads(path.read_text())
             if not isinstance(data, dict):
-                raise ValueError("Se esperaba un objeto")
+                raise ValueError("Expected an object")
             return data
         except ValueError as exc:
             raise ValueError(f"{path.name}: {exc}") from exc

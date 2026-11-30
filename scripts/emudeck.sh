@@ -11,7 +11,7 @@ from visiondeck_core.state import atomic_write
 data, config = map(Path, sys.argv[1:])
 out = config / "retroarch.cfg"
 atomic_write(out, settings(data / "shaders/retroarch/visiondeck.slangp").encode())
-print(f'Configuración adicional creada: {out}')
+print(f'Created an additional configuration file at {out}')
 print(f'RetroArch nativo: retroarch --appendconfig "{out}"')
 print(f'RetroArch Flatpak: flatpak run --filesystem="{config}:ro" --filesystem="{data}/shaders:ro" org.libretro.RetroArch --appendconfig "{out}"')
 PY

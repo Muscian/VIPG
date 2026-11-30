@@ -222,7 +222,7 @@
   "title": "ProfileOverride",
   "type": "object",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Sobreescritura parcial por juego o global; se valida el resultado tras la fusión. Las listas sustituyen el valor heredado.",
+  "description": "Partial game or global override. The merged result is validated. Lists replace inherited values.",
   "required": [
     "schema_version"
   ]

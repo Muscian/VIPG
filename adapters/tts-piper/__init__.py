@@ -85,7 +85,7 @@ class Speech:
         )
         audio, _ = await self.player.communicate(text.encode())
         if self.player.returncode:
-            raise RuntimeError("Falló espeak-ng")
+            raise RuntimeError("espeak-ng failed")
         return audio
 
     async def _run(self) -> None:
@@ -104,7 +104,7 @@ class Speech:
                 )
                 await self.player.communicate(audio)
                 if self.player.returncode:
-                    raise RuntimeError("No se pudo reproducir el audio")
+                    raise RuntimeError("Could not play audio")
                 self.error = ""
         except Exception as exc:
             self.error = str(exc)
@@ -119,9 +119,9 @@ class Speech:
         if not (
             model.is_file() and Path(str(model) + ".json").is_file()
         ) and not shutil.which("espeak-ng"):
-            raise RuntimeError("Falta la voz de Piper y no se encontró espeak-ng")
+            raise RuntimeError("The Piper voice is missing and espeak-ng is unavailable")
         if not (shutil.which("pw-play") or shutil.which("aplay")):
-            raise RuntimeError("Falta pw-play o aplay")
+            raise RuntimeError("Install pw-play or aplay for audio playback")
         self.pending = (text, config)
         if self.task is None or self.task.done():
             self.task = asyncio.create_task(self._run())

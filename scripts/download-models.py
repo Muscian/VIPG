@@ -39,7 +39,7 @@ def fetch(url: str, path: Path, expected: str | None) -> None:
                 shutil.copyfileobj(response, stream)
             stream.close()
             if expected and digest(tmp) != expected:
-                raise ValueError(f"SHA-256 incorrecto: {path.name}")
+                raise ValueError(f"SHA-256 mismatch: {path.name}")
             tmp.replace(path)
         finally:
             tmp.unlink(missing_ok=True)

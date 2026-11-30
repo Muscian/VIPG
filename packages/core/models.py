@@ -20,7 +20,7 @@ class ScreenRegion(Model):
     @model_validator(mode="after")
     def contained(self) -> Self:
         if self.x + self.width > 1.0000001 or self.y + self.height > 1.0000001:
-            raise ValueError("La región excede los límites de la pantalla")
+            raise ValueError("The region extends beyond the screen")
         return self
 
     def pixels(self, width: int, height: int) -> tuple[int, int, int, int]:
