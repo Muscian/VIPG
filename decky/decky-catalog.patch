@@ -1,0 +1,19 @@
+diff --git a/.gitmodules b/.gitmodules
+index c0180f6..a9f512d 100644
+--- a/.gitmodules
++++ b/.gitmodules
+@@ -398,3 +398,7 @@
+ [submodule "plugins/decky-ssh"]
+ 	path = plugins/decky-ssh
+ 	url = https://github.com/nicholasyoannou/decky-ssh-switch.git
++[submodule "plugins/VisionDeck"]
++	path = plugins/VisionDeck
++	url = https://github.com/Muscian/VIPG.git
++	branch = decky-store
+diff --git a/plugins/VisionDeck b/plugins/VisionDeck
+new file mode 160000
+index 0000000..67cb14f
+--- /dev/null
++++ b/plugins/VisionDeck
+@@ -0,0 +1 @@
++Subproject commit 67cb14ffce0c2bfb3a33c7c2a355fd94f7beb501
