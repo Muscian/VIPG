@@ -29,9 +29,24 @@ close_progress() {
     fi
 }
 trap 'close_progress; rm -rf -- "$scratch"' EXIT
+matches_revision() {
+    printf '%s  %s\n' "$2" "$1" | sha256sum --check --status
+}
+
+fetch_runtime() {
+    downloads=$(xdg-user-dir DOWNLOAD 2>/dev/null || printf '%s/Downloads' "$HOME")
+    local_bundle="$downloads/VisionDeck-SteamOS.tar.gz"
+    if [[ -f $local_bundle ]] && matches_revision "$local_bundle" "$2"; then
+        cp -- "$local_bundle" "$scratch/runtime.tar.gz"
+    else
+        curl --fail --silent --show-error --location --retry 3 --connect-timeout 20 \
+            --max-time 180 "$1" -o "$scratch/runtime.tar.gz"
+    fi
+}
+
 if (
-    curl --fail --silent --show-error --location --retry 3 --connect-timeout 20 --max-time 180 "$1" -o "$scratch/runtime.tar.gz" &&
-    printf '%s  %s\n' "$2" "$scratch/runtime.tar.gz" | sha256sum --check --status &&
+    fetch_runtime "$1" "$2" &&
+    matches_revision "$scratch/runtime.tar.gz" "$2" &&
     tar -xzf "$scratch/runtime.tar.gz" -C "$scratch" &&
     bash "$scratch/scripts/setup-steamos.sh" "$2"
 ) >"$log" 2>&1; then

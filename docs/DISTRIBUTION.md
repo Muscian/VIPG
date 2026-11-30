@@ -16,6 +16,8 @@ El comando requiere un directorio de salida que aún no exista. El directorio `r
 
 Para publicar, subí los tres archivos como adjuntos de la misma release. La etiqueta debe coincidir con `adapters/ui-decky/package.json` y llevar el prefijo `v`. Para esta primera alfa, la etiqueta es `v0.2.0-alpha.1`. Marcala como pre-release. Los dos primeros adjuntos deben mantener su nombre, porque el lanzador verifica una URL y un hash específicos.
 
+Para probar el instalador antes de publicar, copiá el lanzador y el archivo tar de la misma compilación a la carpeta **Descargas** de la Deck. Al abrir el lanzador, toma el archivo local si coincide su SHA-256.
+
 ## Catálogo de Decky
 
 El árbol generado en `decky-source` contiene los manifiestos, el código del panel, la licencia y el paquete del servicio. Publicalo en una rama de distribución y usá su commit público como el submódulo `plugins/VisionDeck` del catálogo. Para una nueva versión, volvé a generar el árbol después de actualizar la versión de Python y la de npm.
