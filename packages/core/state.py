@@ -1,0 +1,102 @@
+import asyncio
+import json
+import os
+import re
+import tempfile
+from copy import deepcopy
+from pathlib import Path
+from typing import Any
+
+from .models import AccessibilityProfile
+
+
+def merge(base: dict, patch: dict) -> dict:
+    result = deepcopy(base)
+    for key, value in patch.items():
+        result[key] = (
+            merge(result[key], value)
+            if isinstance(value, dict) and isinstance(result.get(key), dict)
+            else deepcopy(value)
+        )
+    return result
+
+
+def valid_key(key: str) -> str:
+    if not isinstance(key, str) or not re.fullmatch(
+        r"global|steam-[0-9]{1,20}|exe-[a-zA-Z0-9_. +()-]{1,120}", key
+    ):
+        raise ValueError("Identificador de perfil inválido")
+    return key
+
+
+def atomic_write(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        tmp = Path(stream.name)
+        try:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+            stream.close()
+            os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
+class ProfileStore:
+    def __init__(self, root: Path) -> None:
+        self.root = root
+
+    def _read(self, key: str) -> dict:
+        path = self.root / (valid_key(key) + ".json")
+        if not path.exists():
+            return {}
+        try:
+            data = json.loads(path.read_text())
+            if not isinstance(data, dict):
+                raise ValueError("Se esperaba un objeto")
+            return data
+        except ValueError as exc:
+            raise ValueError(f"{path.name}: {exc}") from exc
+
+    def get(self, key: str) -> AccessibilityProfile:
+        data = merge(AccessibilityProfile().model_dump(), self._read("global"))
+        if key != "global":
+            data = merge(data, self._read(key))
+        return AccessibilityProfile.model_validate(data)
+
+    def update(self, key: str, patch: dict) -> AccessibilityProfile:
+        changes = merge(self._read(key), patch)
+        changes.setdefault("schema_version", 1)
+        base = AccessibilityProfile() if key == "global" else self.get("global")
+        result = AccessibilityProfile.model_validate(merge(base.model_dump(), changes))
+        if key == "global":
+            for path in self.root.glob("*.json"):
+                if path.stem != key:
+                    AccessibilityProfile.model_validate(
+                        merge(result.model_dump(), self._read(path.stem))
+                    )
+        atomic_write(
+            self.root / (key + ".json"),
+            json.dumps(changes, ensure_ascii=False, indent=2).encode(),
+        )
+        return result
+
+
+class EventBus:
+    def __init__(self) -> None:
+        self.clients: set[asyncio.Queue[dict]] = set()
+
+    def subscribe(self) -> asyncio.Queue[dict]:
+        queue: asyncio.Queue[dict] = asyncio.Queue(maxsize=1)
+        self.clients.add(queue)
+        return queue
+
+    def unsubscribe(self, queue: asyncio.Queue[dict]) -> None:
+        self.clients.discard(queue)
+
+    def emit(self, event: dict[str, Any]) -> None:
+        for queue in self.clients:
+            if queue.full():
+                queue.get_nowait()
+            queue.put_nowait(event)

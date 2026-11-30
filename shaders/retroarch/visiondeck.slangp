@@ -1,0 +1,5 @@
+shaders = "1"
+shader0 = "visiondeck.slang"
+filter_linear0 = "true"
+VD_CONTRAST = "1.4"
+VD_EDGE = "0.4"
