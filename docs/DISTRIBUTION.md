@@ -30,6 +30,14 @@ The default local build makes a versioned launcher. Use `--channel snapshot` or 
 
 To test before publishing, copy the launcher and tarball from the same build to **Downloads** on the Steam Deck. On a fresh installation, the launcher can use the local package if its SHA-256 checksum matches.
 
+## Desktop and Decky updates
+
+The Stable and Snapshot desktop launchers fetch the runtime and Decky ZIP from the same active release. The installer verifies both SHA-256 checksums before applying an update. It saves the current ZIP in `Downloads/VisionDeck/VisionDeck-Decky.zip`. If the installed runtime is already current, the launcher checks the saved ZIP and downloads it again if needed.
+
+Decky Loader handles plugin installation and confirmation in its Gaming Mode interface. The Decky CLI's deploy command is for development over SSH. For release ZIPs, use Decky's built-in **Install Plugin from ZIP File**. A catalog listing lets Decky handle plugin updates through its usual store flow. [Decky Loader installation and plugin updates](https://github.com/SteamDeckHomebrew/decky-loader#getting-started) · [Decky CLI](https://github.com/SteamDeckHomebrew/cli)
+
+Once the refreshed VisionDeck panel is installed, it can use a runtime updated by the desktop installer through the v1 API. A desktop-managed runtime stays in place if the panel carries a different bundled revision. On a Decky-managed installation, the bundled runtime is still set up from the panel when needed.
+
 ## Decky Plugin Store
 
 The generated `decky-source` tree contains the manifests, panel source, license notices, and service package. Push it to a distribution branch and pin its public commit as the `plugins/VisionDeck` submodule in the Decky catalog. For another release, update the Python and npm versions and regenerate the tree.

@@ -12,6 +12,19 @@ exec 9>"$data/install.lock"
 flock -x 9
 umask 077
 revision=${1:-}
+owner=desktop
+if [[ ${2:-} == --decky ]]; then
+    owner=decky
+    if [[ -f $data/revision || -x $data/venv/bin/visiondeck ]]; then
+        if [[ ! -f $data/runtime-owner || $(cat "$data/runtime-owner") != decky ]]; then
+            if [[ ! -f $data/revision || $(cat "$data/revision") != "$revision" ]]; then
+                echo "Use the desktop installer to update the installed VisionDeck runtime." >&2
+                exit 1
+            fi
+            owner=desktop
+        fi
+    fi
+fi
 if [[ -n $revision && -f $data/revision && $(cat "$data/revision") == "$revision" ]]; then
     if timeout 5 "$data/venv/bin/visiondeck" health; then
         exit 0
@@ -76,6 +89,8 @@ if systemctl --user daemon-reload && systemctl --user enable --now "$service" &&
                 mv -Tf "$scratch/install-guide.html" "$data/install-guide.html"
             fi
             printf '%s\n' "$revision" > "$scratch/revision"
+            printf '%s\n' "$owner" > "$scratch/runtime-owner"
+            mv -Tf "$scratch/runtime-owner" "$data/runtime-owner"
             mv -Tf "$scratch/revision" "$data/revision"
             if [[ $previous == "$data/environments/"* ]]; then
                 rm -rf -- "$previous"
