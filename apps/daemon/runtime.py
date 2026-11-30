@@ -99,7 +99,7 @@ class Runtime:
     async def patch(self, key: str, data: dict) -> dict:
         async with self.guard:
             if valid_key(key) != self.key:
-                raise ContextChanged("El juego activo cambió; actualiza el panel")
+                raise ContextChanged("The active game changed. Refresh the panel.")
             old = self.profile
             updated = self.profiles.update(key, data)
             try:
@@ -119,7 +119,7 @@ class Runtime:
 
     async def preset(self, key: str, name: str) -> dict:
         if name not in PRESETS:
-            raise ValueError("Preset desconocido")
+            raise ValueError("Unknown preset")
         visual = VisualFilterConfig.model_validate({"enabled": True, **PRESETS[name]})
         return await self.patch(key, {"visual": visual.model_dump()})
 

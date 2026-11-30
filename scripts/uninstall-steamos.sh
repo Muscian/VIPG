@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-[[ $EUID != 0 ]] || { echo "Ejecuta como usuario de SteamOS." >&2; exit 1; }
+[[ $EUID != 0 ]] || { echo "Run this script as your SteamOS user." >&2; exit 1; }
 data=${XDG_DATA_HOME:-$HOME/.local/share}/visiondeck
 config=${XDG_CONFIG_HOME:-$HOME/.config}
 plugin=$HOME/homebrew/plugins/VisionDeck
@@ -21,11 +21,11 @@ rm -f "${data%/visiondeck}/vulkan/implicit_layer.d"/visiondeck-{i686,x86_64}.jso
 if [[ -d $plugin && -f $plugin/.visiondeck-managed && ! -L $plugin && -w $HOME/homebrew/plugins ]]; then
     rm -rf -- "$plugin"
 elif [[ -d $plugin ]]; then
-    echo "Retira VisionDeck desde los ajustes de Decky."
+    echo "Remove the VisionDeck plugin from Decky settings."
 fi
 if [[ -d $data && ! -L $data ]]; then
-    rm -rf -- "$data"/{tools,native,voices,ocr,venv,python,cache,shaders}
-    rm -f -- "$data"/{VisionDeck.zip,launch,emudeck,LICENSE,install.lock}
+    rm -rf -- "$data"/{tools,native,voices,ocr,venv,python,cache,shaders,environments}
+    rm -f -- "$data"/{VisionDeck.zip,launch,emudeck,LICENSE,revision,venv.next}
     rmdir --ignore-fail-on-non-empty "$data"
 fi
-echo "Desinstalado. Perfiles conservados en $config/visiondeck/profiles."
+echo "VisionDeck was removed. Your profiles are still in $config/visiondeck/profiles."

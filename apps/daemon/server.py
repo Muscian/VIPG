@@ -56,7 +56,7 @@ async def errors(
         if rt is not None:
             rt.last_error = str(exc)
         logging.getLogger("visiondeck").warning(
-            "Fallo de operación: %s", type(exc).__name__
+            "Operation failed: %s", type(exc).__name__
         )
         return web.json_response({"error": str(exc)}, status=503)
 
@@ -130,15 +130,15 @@ def applications(rt: Runtime) -> tuple[web.Application, web.Application]:
             raise web.HTTPForbidden()
         data = await req.json()
         if not isinstance(data, dict) or not isinstance(data.get("image"), str):
-            raise ValueError("Se esperaba image en base64")
+            raise ValueError("Expected a Base64-encoded image field")
         raw = base64.b64decode(data["image"], validate=True)
         try:
             with Image.open(io.BytesIO(raw), formats=["BMP", "PNG"]) as img:
                 if img.width * img.height > 16_777_216:
-                    raise ValueError("Imagen demasiado grande")
+                    raise ValueError("Image is too large")
                 frame = img.convert("RGB")
         except OSError as exc:
-            raise ValueError("Imagen PNG/BMP inválida") from exc
+            raise ValueError("Invalid PNG or BMP image") from exc
         result = await rt.read(full=True, supplied=frame)
         return web.json_response({"text": result["text"]})
 

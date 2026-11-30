@@ -32,7 +32,7 @@ class Capture:
                 and "gamescope" in str(props).lower()
             ):
                 return int(node["id"])
-        raise RuntimeError("No se encontró el nodo de vídeo de Gamescope")
+        raise RuntimeError("Could not find the Gamescope video node")
 
     def _pipewire(self, region: ScreenRegion) -> Image.Image:
         if self.lib is None:
@@ -52,7 +52,7 @@ class Capture:
         if not self.stream:
             self.stream = self.lib.vd_open(self._node())
             if not self.stream:
-                raise RuntimeError("GStreamer no pudo abrir pipewiresrc")
+                raise RuntimeError("GStreamer could not open pipewiresrc")
         w, h = ct.c_int(), ct.c_int()
         data = self.lib.vd_frame(
             self.stream,
@@ -65,7 +65,7 @@ class Capture:
         )
         if not data:
             self._release()
-            raise RuntimeError("PipeWire no entregó un frame en 2 s")
+            raise RuntimeError("PipeWire did not deliver a frame within two seconds")
         try:
             return Image.frombytes(
                 "RGB", (w.value, h.value), ct.string_at(data, w.value * h.value * 3)
@@ -106,7 +106,7 @@ class Capture:
         except OSError as exc:
             self.backend = "unavailable"
             raise RuntimeError(
-                f"Captura no disponible. PipeWire: {self.pipewire_error}. X11: {exc}"
+                f"Screen capture unavailable. PipeWire: {self.pipewire_error}. X11: {exc}"
             ) from exc
         self.backend = "x11"
         return frame.crop(region.pixels(*frame.size)).convert("RGB")

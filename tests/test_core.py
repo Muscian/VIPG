@@ -60,11 +60,11 @@ def test_tiny_roi_and_path_and_version(tmp_path: Path) -> None:
 
 def test_deduplicates_pixels_and_normalizes_text() -> None:
     d = Deduplicator()
-    assert d.changed(b"\x10") and d.observe(b"\x10", "  Pausa ")
+    assert d.changed(b"\x10") and d.observe(b"\x10", "  Pause ")
     assert not d.changed(b"\x12")
-    assert d.changed(b"\x30") and not d.observe(b"\x30", "PAUSA")
+    assert d.changed(b"\x30") and not d.observe(b"\x30", "PAUSE")
     assert not d.observe(b"\x00", "")
-    assert d.observe(b"\x10", "Pausa")
+    assert d.observe(b"\x10", "Pause")
 
 
 def test_event_bus_keeps_latest() -> None:

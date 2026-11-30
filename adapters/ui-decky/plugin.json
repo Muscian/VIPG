@@ -1,1 +1,11 @@
-{"name":"VisionDeck","author":"VisionDeck contributors","flags":[],"api_version":1,"publish":{"tags":["accessibility","ocr","vulkan"],"description":"Filtros visuales, lupa y lector de pantalla local","image":""}}
+{
+  "name": "VisionDeck",
+  "author": "Lucas Musciano",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": ["accessibility", "ocr", "vulkan"],
+    "description": "Open-source alpha for low-vision players. Magnify part of a game, enhance contrast, and listen to on-screen text on your Steam Deck.",
+    "image": "https://opengraph.githubassets.com/1/Muscian/VIPG"
+  }
+}

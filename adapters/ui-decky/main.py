@@ -6,7 +6,14 @@ import json
 import os
 import pwd
 import socket
+import subprocess
+import sys
+from pathlib import Path
 from typing import Any
+
+# Loader imports main.py by filename and only adds py_modules to sys.path.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from visiondeck_setup import available_revision, data_directory, install, user_environment
 
 
 class UnixHTTPConnection(http.client.HTTPConnection):
@@ -14,11 +21,45 @@ class UnixHTTPConnection(http.client.HTTPConnection):
         user = os.environ.get("DECKY_USER") or pwd.getpwuid(os.getuid()).pw_name
         uid = pwd.getpwnam(user).pw_uid
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.sock.settimeout(90)
+        self.sock.settimeout(self.timeout)
         self.sock.connect(f"/run/user/{uid}/visiondeck/control.sock")
 
 
 class Plugin:
+    _install_task: asyncio.Task | None = None
+    _install_error = ""
+
+    async def _install_runtime(self) -> None:
+        try:
+            await asyncio.to_thread(install)
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
+            self._install_error = str(exc)
+
+    async def install_runtime(self) -> None:
+        if self._install_task is None or self._install_task.done():
+            self._install_error = ""
+            self._install_task = asyncio.create_task(self._install_runtime())
+
+    async def setup_status(self) -> dict[str, Any]:
+        revision = available_revision()
+        if not revision:
+            return {"available": False}
+        if self._install_task is not None and not self._install_task.done():
+            return {"available": True, "installing": True}
+
+        def status() -> dict[str, Any]:
+            data = data_directory(user_environment())
+            stamp = data / "revision"
+            launcher = str(data / "launch").replace("\\", "\\\\").replace('"', '\\"')
+            return {
+                "available": True,
+                "current": stamp.is_file() and stamp.read_text().strip() == revision,
+                "error": self._install_error,
+                "launch_options": f'"{launcher}" %command%',
+            }
+
+        return await asyncio.to_thread(status)
+
     async def request(
         self, method: str, path: str, data: dict | None = None
     ) -> dict[str, Any]:
@@ -28,13 +69,14 @@ class Plugin:
             ("PATCH", "/v1/profile"),
             ("POST", "/v1/preset"),
             ("POST", "/v1/read"),
+            ("POST", "/v1/speak"),
             ("POST", "/v1/cancel"),
         }
         if (method, path) not in allowed:
-            raise ValueError("Operación desconocida")
+            raise ValueError("Unknown operation")
 
         def send() -> dict:
-            conn = UnixHTTPConnection("localhost")
+            conn = UnixHTTPConnection("localhost", timeout=90 if path == "/v1/read" else 5)
             try:
                 conn.request(
                     method,
@@ -45,7 +87,7 @@ class Plugin:
                 response = conn.getresponse()
                 return json.loads(response.read())
             except OSError as exc:
-                return {"error": f"No se pudo conectar con VisionDeck: {exc}"}
+                return {"error": f"Could not connect to VisionDeck: {exc}"}
             finally:
                 conn.close()
 

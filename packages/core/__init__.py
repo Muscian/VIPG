@@ -1,4 +1,4 @@
-"""Dominio independiente de las plataformas."""
+"""Platform-independent accessibility models and rules."""
 
 from .models import (
     AccessibilityProfile,

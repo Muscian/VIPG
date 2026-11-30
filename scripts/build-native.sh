@@ -2,7 +2,7 @@
 # Developer build, in a GNU/Linux x86_64 multilib SDK. No system installation.
 set -euo pipefail
 repo=$(cd -- "$(dirname -- "$0")/.." && pwd)
-dest=${1:?Uso: build-native.sh directorio-de-salida}
+dest=${1:?Usage: build-native.sh output-directory}
 mkdir -p "$dest"
 dest=$(cd "$dest" && pwd)
 tmp=$(mktemp -d)

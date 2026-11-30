@@ -26,7 +26,7 @@ class Client:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Control local de VisionDeck")
+    parser = argparse.ArgumentParser(description="Local controls for VisionDeck")
     parser.add_argument(
         "action",
         choices=[
@@ -41,7 +41,7 @@ def main() -> None:
         ],
     )
     parser.add_argument("value", nargs="?")
-    parser.add_argument("--key", help="Perfil que debe seguir activo")
+    parser.add_argument("--key", help="Profile that must still be active")
     parser.add_argument("--full", action="store_true")
     args = parser.parse_args()
 
@@ -50,7 +50,7 @@ def main() -> None:
         if args.action in {"health", "state"}:
             return await client.request("GET", "/v1/" + args.action)
         if args.action in {"context", "speak", "patch", "preset"} and not args.value:
-            parser.error("Falta el valor de la operación")
+            parser.error("This action requires a value")
         if args.action == "context":
             return await client.request("PUT", "/v1/context", {"key": args.value})
         if args.action in {"patch", "preset"}:
