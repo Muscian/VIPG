@@ -8,8 +8,8 @@ VisionDeck can magnify part of the screen, boost contrast, enhance edges, and re
 
 ## Install on Steam Deck
 
-- **Desktop Mode.** Download the alpha launcher and its SteamOS package into Downloads. Open **Install VisionDeck**, select **Install or update**, then choose **Test voice**. [Alpha downloads and instructions](https://github.com/Muscian/VIPG/tree/visiondeck-alpha-review)
-- **Gaming Mode.** If you have Decky Loader, install the VisionDeck ZIP from Decky's developer settings. Open **… → Decky → VisionDeck** and select **Set up VisionDeck**. The Decky Plugin Store listing is pending. [Decky test package](https://github.com/Muscian/VIPG/blob/visiondeck-alpha-review/downloads/VisionDeck-Decky.zip)
+- **Desktop Mode.** Download **Install-VisionDeck.desktop**, open it from Downloads, and select **Install or update**. The launcher downloads the runtime. Once setup finishes, choose **Test voice**. [GitHub Releases](https://github.com/Muscian/VIPG/releases)
+- **Gaming Mode.** If you have Decky Loader, download **VisionDeck-Decky.zip** and install it from Decky's developer settings. Open **… → Decky → VisionDeck** and select **Set up VisionDeck**. The Decky Plugin Store listing is pending. [GitHub Releases](https://github.com/Muscian/VIPG/releases)
 
 The [installation guide](docs/INSTALLATION_STEAM_DECK.md) covers controller navigation, enabling filters for a game, and troubleshooting. If you try the alpha, tell us which game you used and where you got stuck. [Issue tracker](https://github.com/Muscian/VIPG/issues)
 

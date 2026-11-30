@@ -7,12 +7,12 @@ VisionDeck is an open-source alpha. The first installation needs internet access
 ### Desktop Mode
 
 1. In Steam, select **Power → Switch to Desktop**.
-2. Download **Install-VisionDeck.desktop** and **VisionDeck-SteamOS.tar.gz** into **Downloads**. Open the launcher from Dolphin and select **Install or update**. If Plasma asks whether to run the launcher, confirm that it came from VisionDeck and select **Execute**. [Alpha downloads](https://github.com/Muscian/VIPG/tree/visiondeck-alpha-review)
+2. Download **Install-VisionDeck.desktop** into **Downloads**. Open it from Dolphin and select **Install or update**. The installer downloads the runtime from the same release. If Plasma asks whether to run the launcher, confirm that it came from VisionDeck and select **Execute**. [GitHub Releases](https://github.com/Muscian/VIPG/releases)
 3. Select **Test voice** and listen for the test sentence. To open the panel with the controller, set up Decky Loader and install the VisionDeck plugin. [Decky Loader installation](https://github.com/SteamDeckHomebrew/decky-loader#installation)
 
 ### Gaming Mode with Decky
 
-Install the test ZIP using **Install plugin from ZIP** in Decky's developer settings. Open **… → Decky → VisionDeck** and select **Set up VisionDeck**. Once setup finishes, select **Test voice**. The store listing requires Decky's approval. [Decky test ZIP](https://github.com/Muscian/VIPG/blob/visiondeck-alpha-review/downloads/VisionDeck-Decky.zip)
+Download **VisionDeck-Decky.zip** and use **Install plugin from ZIP** in Decky's developer settings. Open **… → Decky → VisionDeck** and select **Set up VisionDeck**. Once setup finishes, select **Test voice**. The store listing requires Decky's approval. [GitHub Releases](https://github.com/Muscian/VIPG/releases)
 
 Both methods keep your profiles when you update. If setup fails, check your connection and available disk space, then try again.
 
