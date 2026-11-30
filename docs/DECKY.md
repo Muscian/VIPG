@@ -19,4 +19,4 @@ Test on a Steam Deck with Decky Loader and SteamOS Preview. Start with a new Vis
 3. Enable the filters on a Vulkan game, choose **High contrast**, and verify that the effect is visible. Relaunch the game and confirm your profile is still selected.
 4. When updating, check that your game profiles survive and that the test voice still plays.
 
-The plugin runs as the Deck user. Its runtime includes native, dynamically linked Vulkan and PipeWire libraries. The plugin archive includes the MIT notices for VisionDeck and Decky's API. Notices for the native libraries are included in the runtime archive.
+The plugin runs as the Deck user. Its runtime includes native, dynamically linked Vulkan and PipeWire libraries. The plugin archive includes VisionDeck's MIT license and the LGPL 2.1 license for the bundled Decky API. Notices for the native libraries are included in the runtime archive. [Decky API source](https://github.com/SteamDeckHomebrew/loader-api)

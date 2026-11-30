@@ -1,6 +1,8 @@
 name: VisionDeck release
 
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       publish:
@@ -17,7 +19,7 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref_type == 'tag'
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -36,11 +38,15 @@ jobs:
       - name: Upload and verify the release
         env:
           GH_TOKEN: ${{ github.token }}
-          PUBLISH: ${{ inputs.publish }}
+          PUBLISH: ${{ inputs.publish || github.ref_type == 'tag' }}
         run: |
           set -euo pipefail
           version=$(node -p "require('./adapters/ui-decky/package.json').version")
           tag="v$version"
+          if [[ $GITHUB_REF_TYPE == tag && $GITHUB_REF_NAME != "$tag" ]]; then
+              echo "Tag $GITHUB_REF_NAME does not match the package version $tag." >&2
+              exit 1
+          fi
           assets=(Install-VisionDeck.desktop VisionDeck-SteamOS.tar.gz VisionDeck-Decky.zip)
           release_dir=build/distribution/release
           checksums=$(mktemp)
@@ -59,12 +65,20 @@ jobs:
           if [[ $draft == true ]]; then
               gh release edit "$tag" --target "$GITHUB_SHA"
               (cd "$release_dir" && gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber "${assets[@]}")
-              gh release download "$tag" --pattern '*' --dir "$downloads"
+              for asset in "${assets[@]}"; do
+                  gh release download "$tag" --pattern "$asset" --dir "$downloads"
+              done
               (cd "$downloads" && sha256sum --check "$checksums")
               if [[ $PUBLISH == true ]]; then
                   gh release edit "$tag" --draft=false
                   draft=false
               fi
+          else
+              metadata=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag")
+              for asset in "${assets[@]}"; do
+                  digest=$(jq -er --arg name "$asset" '.assets[] | select(.name == $name) | .digest | select(startswith("sha256:"))' <<< "$metadata")
+                  printf '%s  %s\n' "${digest#sha256:}" "$asset"
+              done > "$checksums"
           fi
 
           if [[ $draft == false ]]; then
