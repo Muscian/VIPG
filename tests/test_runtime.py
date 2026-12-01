@@ -145,6 +145,26 @@ async def test_fullscreen_zoom_clears_on_profile_changes(rt: Runtime) -> None:
     rt.visual.apply.assert_called_with(rt.profile.visual)
 
 
+async def test_panel_narration_uses_english_and_restores_game_reading_on_close(rt: Runtime) -> None:
+    await rt.patch(rt.key, {"reader": {"language": "es", "continuous": True, "rate": 1.2}})
+    api, _ = applications(rt)
+    async with TestClient(TestServer(api)) as client:
+        ws = await client.ws_connect("/v1/panel/speech")
+        await ws.send_json({"text": "VisionDeck. Read full screen. 4 of 5."})
+        assert await ws.receive_json() == {"status": "queued"}
+        text, voice, manual = rt.speech.speak.await_args.args
+        assert (text, voice.language, voice.rate, manual) == ("VisionDeck. Read full screen. 4 of 5.", "en", 1.2, True)
+        assert rt.profile.reader.language == "es"
+        assert await rt.read(manual=False) == {"text": "", "status": "panel_open"}
+        rt.capture.capture.assert_not_awaited()
+        await ws.close()
+        async with asyncio.timeout(1):
+            while rt.panel_owner is not None:
+                await asyncio.sleep(0)
+        assert (await rt.read(manual=False))["status"] == "queued"
+        assert rt.speech.speak.await_args.args[1].language == "es"
+
+
 async def test_idle_monitor_never_captures(rt: Runtime) -> None:
     rt.start()
     await asyncio.sleep(0.03)

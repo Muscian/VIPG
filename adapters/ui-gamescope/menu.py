@@ -4,6 +4,11 @@ from PIL import Image, ImageDraw, ImageFont
 from visiondeck_core.models import EdgeFilter, GlareFilter, MAX_FILTERS, RegionalFilter, ScreenRegion, ToneFilter
 
 
+REGION_INSTRUCTIONS = (
+    "Move the top-left corner with the left stick and the bottom-right corner with the right stick. "
+    "A or R4 saves. B or R5 goes back."
+)
+
 FILTER_TYPES = {
     "tone": ("Gamma and contrast", ToneFilter),
     "edge": ("Edge enhancement", EdgeFilter),
@@ -191,7 +196,7 @@ class Menu:
             return "Choose filter type"
         if self.page == "edit":
             if tuple(self.options())[self.index] == "rectangle":
-                return "Left stick top left  ·  Right stick bottom right  ·  R4 saves"
+                return "Left stick top left  ·  Right stick bottom right  ·  A saves"
             return FILTER_TYPES[self.draft.kind][0]
         if self.page in ("parameters", "parameter"):
             return "Filter parameters"
@@ -199,60 +204,104 @@ class Menu:
             return "L4 / L5 switch included profiles while playing"
         return self.library.get(self.saved_id, "")
 
+    def title(self) -> str:
+        return {
+            "home": "VisionDeck",
+            "filters": "Regional filters",
+            "types": "Add filter",
+            "edit": "Edit filter",
+            "profiles": "Saved profiles and carousel",
+            "saved": "Saved profile",
+        }.get(self.page, "Filter parameters")
+
+    def narration(self, key: str, zoom: float, overview: bool) -> str:
+        options = tuple(self.options().values())
+        parts = []
+        if overview:
+            zoom_label = "Zoom one time" if zoom == 1 else f"Zoom {zoom:g} times"
+            parts.extend((self.title(), f"Profile {key}", self.library.get(self.active_saved, "Game default"), zoom_label))
+            if subtitle := self.subtitle():
+                parts.append(subtitle)
+        if self.message:
+            parts.append(self.message.rstrip(".!?"))
+        row = options[self.index]
+        parts.append(row.label.replace("  ·  ", ". "))
+        if row.checked is not None:
+            parts.append("Checked" if row.checked else "Unchecked")
+        parts.append(f"{self.index + 1} of {len(options)}")
+        if overview:
+            if self.page == "parameter":
+                parts.extend(("Up to decrease, down to increase", "A to confirm", "B to cancel", "X to repeat"))
+            else:
+                parts.extend(("Use the D-pad or left stick to move", "A to select", "B to go back", "X to repeat"))
+        return ". ".join(parts) + "."
+
     def render(self, size: tuple[int, int], key: str, zoom: float) -> Image.Image:
         scale = min(size[0] / 1280, size[1] / 800)
 
         def px(value: int) -> int:
             return round(value * scale)
 
-        frame = Image.new("RGBA", (px(904), px(692)), "#101218")
+        frame = Image.new("RGBA", size, "black")
         draw = ImageDraw.Draw(frame)
-        draw.rectangle((0, 0, frame.width - 1, frame.height - 1),
-                       outline="white", width=max(1, px(3)))
-        title = ImageFont.load_default(size=px(51))
-        row = ImageFont.load_default(size=px(34))
-        body = ImageFont.load_default(size=px(27))
+        title = ImageFont.load_default(size=max(1, px(62)))
+        row = ImageFont.load_default(size=max(1, px(42)))
+        body = ImageFont.load_default(size=max(1, px(33)))
+        left = px(48)
+        right = frame.width - left
+        top = (frame.height - px(800)) // 2
 
-        def label(x: int, y: int, text: str, font: ImageFont.FreeTypeFont,
-                  color: str = "white", anchor: str = "lt") -> None:
-            available = px(874 - x) if anchor == "lt" else px(x - 32)
+        def label(x: int, y: int, text: str, font: ImageFont.FreeTypeFont, anchor: str = "lt") -> None:
+            available = right - x if anchor == "lt" else x - left
             if draw.textlength(text, font=font) > available:
-                while draw.textlength(text + "…", font=font) > available:
+                suffix = "…" if draw.textlength("…", font=font) <= available else ""
+                while text and draw.textlength(text + suffix, font=font) > available:
                     text = text[:-1]
-                text += "…"
-            draw.text((px(x), px(y)), text, fill=color, font=font, anchor=anchor)
+                text += suffix
+            draw.text((x, top + px(y)), text, fill="white", font=font, anchor=anchor)
 
-        label(32, 28, "VisionDeck", title)
-        label(872, 40, f"{zoom:g}×", row, anchor="rt")
+        label(left, 31, self.title(), title)
+        label(right, 45, f"Zoom {zoom:g}x", row, anchor="rt")
         active = self.library.get(self.active_saved, "Game default")
-        label(32, 94, f"{active}  ·  {key}", body)
-        label(32, 142, self.subtitle(), body)
+        label(left, 108, f"{active}  ·  {key}", body)
+        label(left, 154, self.subtitle(), body)
 
-        rows = list(self.options().values())
+        rows = tuple(self.options().values())
         start = min(max(0, self.index - 3), max(0, len(rows) - 5))
         for i, item in enumerate(rows[start:start + 5], start):
-            y = 190 + 67 * (i - start)
+            y = 206 + 77 * (i - start)
             selected = i == self.index
-            ink = "#090b10" if selected else "white"
-            draw.rounded_rectangle((px(30), px(y), px(874), px(y + 57)),
-                                   radius=px(7), fill="#ffe35b" if selected else "#282d3d")
+            draw.rounded_rectangle(
+                (left, top + px(y), right, top + px(y + 67)),
+                radius=px(8), outline="white" if selected else "#464646",
+                width=max(1, px(5 if selected else 2)),
+            )
             if item.checked is not None:
-                draw.rectangle((px(50), px(y + 15), px(77), px(y + 42)),
-                               outline=ink, width=max(1, px(3)))
+                draw.rectangle((left + px(23), top + px(y + 17), left + px(54), top + px(y + 48)),
+                               outline="white", width=max(1, px(3)))
                 if item.checked:
-                    draw.line([(px(55), px(y + 29)), (px(62), px(y + 36)), (px(73), px(y + 20))],
-                              fill=ink, width=max(1, px(4)))
-            label(94 if item.checked is not None else 49, y + 12, item.label, row, ink)
+                    draw.line(
+                        [(left + px(x), top + px(y + dy)) for x, dy in ((29, 33), (36, 41), (50, 23))],
+                        fill="white", width=max(1, px(4)),
+                    )
+            label(left + px(74 if item.checked is not None else 23), y + 12, item.label, row)
 
         if self.message:
-            label(32, 536, self.message, body, "#ffe35b")
+            lines = [""]
+            for word in self.message.split():
+                candidate = f"{lines[-1]} {word}".strip()
+                if lines[-1] and draw.textlength(candidate, font=body) > right - left:
+                    lines.append(word)
+                else:
+                    lines[-1] = candidate
+            for i, line in enumerate(lines[:2]):
+                label(left, 604 + 40 * i, line + ("…" if i == 1 and len(lines) > 2 else ""), body)
         if len(rows) > 5:
-            label(872, 565, f"{self.index + 1} / {len(rows)}", body, anchor="rt")
+            label(right, 685, f"{self.index + 1} / {len(rows)}", body, anchor="rt")
         if self.page == "parameter":
-            label(32, 604, "L4 Decrease     L5 Increase     R4 Done", body)
+            label(left, 729, "Up / down to adjust     A Confirm     B Cancel     X Repeat", body)
         else:
-            label(32, 604, "L4 Previous     L5 Next     R4 Select", body)
-        label(32, 640, "R5 Back" if self.parents else "R5 Return to game", body)
+            label(left, 729, "D-pad or stick to move     A Select     B Back     X Repeat", body)
         return frame
 
 

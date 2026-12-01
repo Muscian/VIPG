@@ -55,6 +55,7 @@ class Runtime:
         self.magnifier_owner: object | None = None
         self.selection: ScreenRegion | None = None
         self.selection_owner: object | None = None
+        self.panel_owner: object | None = None
         self.visual.apply(self.profile.visual)
         self.bus = EventBus()
         self.guard = asyncio.Lock()
@@ -289,6 +290,26 @@ class Runtime:
             await self._invalidate()
             await self.speech.speak(text, self.profile.reader, True)
 
+    async def open_panel(self, owner: object) -> None:
+        async with self.guard:
+            if self.panel_owner is not None:
+                raise RuntimeError("The VisionDeck panel is already open.")
+            self.panel_owner = owner
+            await self._invalidate()
+
+    async def narrate_panel(self, owner: object, text: str) -> None:
+        async with self.guard:
+            if self.panel_owner is not owner:
+                raise RuntimeError("The VisionDeck panel is closed.")
+            voice = self.profile.reader.model_copy(update={"language": "en"})
+            await self.speech.speak(text, voice, True)
+
+    async def close_panel(self, owner: object) -> None:
+        async with self.guard:
+            if self.panel_owner is owner:
+                self.panel_owner = None
+                await self._invalidate()
+
     async def read(
         self,
         manual: bool = True,
@@ -296,6 +317,8 @@ class Runtime:
         supplied: Image.Image | None = None,
     ) -> dict:
         async with self.guard:
+            if self.panel_owner is not None and supplied is None:
+                return {"text": "", "status": "panel_open"}
             if manual:
                 await self._invalidate()
             ticket, config = self.generation, self.profile.reader
@@ -333,7 +356,7 @@ class Runtime:
     async def _monitor(self) -> None:
         while not self.stop.is_set():
             self.wakeup.clear()
-            if self.profile.reader.continuous:
+            if self.profile.reader.continuous and self.panel_owner is None:
                 try:
                     await self.read(manual=False)
                 except Exception as exc:

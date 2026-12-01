@@ -5,16 +5,18 @@ import select
 import shutil
 import struct
 import subprocess
+from pathlib import Path
 from unittest.mock import AsyncMock, Mock
 
 import pytest
 from PIL import Image
 from vd_gamescope import PanelSession, monitor
 from vd_gamescope.controls import (
-    L4, L5, R4, R5, REAR, RIGHT_TOUCH, RearButtons, RegionControls, Sample, ZoomControls, decode,
+    A, B, DOWN, EVIOCGRAB, L4, L5, QUICK_ACCESS, R4, R5, REAR, RIGHT_TOUCH,
+    UP, GamepadGrab, MenuButtons, RearButtons, RegionControls, Sample, ZoomControls, decode,
 )
-from vd_gamescope.gamescope import GamePointer, Gamescope
-from vd_gamescope.menu import Menu
+from vd_gamescope.gamescope import PANEL_APP_ID, GamePointer, Gamescope
+from vd_gamescope.menu import Menu, profile_toast
 from visiondeck_core.models import FullscreenMagnifier, ScreenRegion, VisualFilterConfig
 from Xlib import X, Xatom, display, error
 from Xlib.ext import xtest
@@ -29,6 +31,7 @@ def test_deck_report_decodes_rear_buttons_and_right_touch():
     sample = decode(report)
     assert sample.rear == L4 | R5
     assert sample.touch == (0.25, 0.125)
+    assert sample.buttons == A
     assert sample.left == (-0.25, -0.5) and sample.right == (0.25, 0.5)
     struct.pack_into("<Q", report, 8, R4 | L5)
     sample = decode(report)
@@ -37,6 +40,46 @@ def test_deck_report_decodes_rear_buttons_and_right_touch():
     assert decode(report[:25]) is None
     report[2] = 1
     assert decode(report) is None
+
+
+def test_menu_uses_dpad_and_stick_and_commits_a_b_on_release():
+    menu = MenuButtons()
+    assert menu.update(Sample(0, buttons=B), 0) is None
+    assert menu.update(Sample(0), 0.1) is None
+    assert menu.update(Sample(0, buttons=UP), 1) == "previous"
+    assert menu.update(Sample(0, buttons=UP), 1.1) is None
+    assert menu.update(Sample(0, buttons=UP), 1.4) == "previous"
+    stick_down = Sample(0, left=(0, 22000 / 32768))
+    assert menu.update(stick_down, 1.45, use_stick=False) is None
+    assert menu.update(stick_down, 1.5) == "next"
+    assert menu.update(Sample(0, buttons=DOWN), 1.6) is None
+    assert menu.update(Sample(0, buttons=A), 2) is None
+    assert menu.update(Sample(0), 2.2) == "select"
+    assert menu.update(Sample(0, buttons=B), 3) is None
+    assert menu.update(Sample(0), 3.2) == "back"
+    assert menu.update(Sample(0, buttons=QUICK_ACCESS), 4) == "close"
+
+
+def test_gamepad_capture_tracks_devices_and_releases_all_open_descriptors(monkeypatch):
+    first, second = Path("/dev/input/event0"), Path("/dev/input/event1")
+    discover = Mock(return_value={first})
+    open_device, ioctl, close = Mock(side_effect=[10, 11]), Mock(), Mock()
+    monkeypatch.setattr("vd_gamescope.controls.gamepad_nodes", discover)
+    monkeypatch.setattr("vd_gamescope.controls.os", Mock(
+        open=open_device, close=close, O_RDONLY=os.O_RDONLY, O_NONBLOCK=os.O_NONBLOCK, O_CLOEXEC=os.O_CLOEXEC,
+    ))
+    monkeypatch.setattr("vd_gamescope.controls.fcntl.ioctl", ioctl)
+    grab = GamepadGrab()
+    grab.refresh()
+    ioctl.assert_called_once_with(10, EVIOCGRAB, 1)
+    assert grab.handles == {first: 10}
+    discover.return_value = {second}
+    grab.refresh()
+    assert grab.handles == {second: 11}
+    close.assert_called_once_with(10)
+    grab.release()
+    close.assert_called_with(11)
+    assert not grab.handles
 
 
 def test_four_button_hold_takes_priority_over_both_right_grips():
@@ -98,15 +141,38 @@ def test_centered_zoom_preserves_the_view_and_clamps_at_each_edge():
 
 @pytest.fixture
 def panel():
-    panel = PanelSession(Mock(), AsyncMock())
+    panel = PanelSession(Mock(), AsyncMock(), Mock(close=AsyncMock()))
     panel.focus = (42, ":5")
     panel.gamescope.zoom_available.return_value = True
     panel.gamescope.filters_available.return_value = True
     panel.pointer = Mock()
+    panel.gamepads = Mock()
     panel.client.request = AsyncMock(return_value={
         "auto": True, "key": "steam-42", "profile": {"visual": {"enabled": True}},
     })
     return panel
+
+
+async def test_face_navigation_announces_checkboxes_and_restores_input(panel):
+    await panel.action("panel")
+    panel.gamepads.refresh.assert_called_once()
+    assert "VisionDeck. Profile steam-42" in panel.narration.announce.call_args.args[0]
+    assert "Enable visual filters. Checked. 1 of 6." in panel.narration.announce.call_args.args[0]
+    await panel.action("next")
+    panel.narration.announce.assert_called_with("Regional filters. 2 of 6.")
+    await panel.action("select")
+    assert panel.menu.page == "filters"
+    assert "Regional filters. Profile steam-42" in panel.narration.announce.call_args.args[0]
+    await panel.action("next")
+    panel.narration.announce.assert_called_with("Subtitle magnifier. Unchecked. 2 of 2.")
+    await panel.action("repeat")
+    assert "B to go back" in panel.narration.announce.call_args.args[0]
+    await panel.action("back")
+    assert panel.visible and panel.menu.page == "home" and panel.menu.index == 1
+    await panel.action("back")
+    assert not panel.visible
+    panel.gamepads.release.assert_called_once()
+    panel.narration.close.assert_awaited_once()
 
 
 async def test_panel_close_and_return_to_one_times_restore_game_input(panel):
@@ -270,14 +336,16 @@ async def test_region_editor_cancels_without_saving_and_accepts_both_corners(pan
     panel.menu.index = 3
     await panel.action("increase")  # Select rectangle in game
     panel.region_link.apply.assert_awaited_once()
-    await panel.action("decrease")
+    assert "A or R4 saves" in panel.narration.announce.call_args.args[0]
+    panel.gamepads.release.assert_not_called()
+    await panel.action("back")
     assert panel.region is None and panel.menu.draft.region == ScreenRegion()
     assert all(call.args[0] == "GET" for call in panel.client.request.await_args_list)
 
-    await panel.action("increase")
+    await panel.action("select")
     panel.region.move(Sample(0, left=(0.8, -0.8), right=(0.9, 0.9)), 0.05)
     selected = panel.region.region
-    await panel.action("increase")
+    await panel.action("select")
     method, route, data = panel.client.request.await_args.args
     assert (method, route, data["revision"]) == ("PATCH", "/v1/profile", 4)
     assert data["patch"]["visual"]["filters"][0]["region"] == selected.model_dump()
@@ -361,14 +429,28 @@ def test_x11_overlay_and_real_pointer_event_recovery(xvfb, monkeypatch, tmp_path
         size = gamescope.size()
         gamescope.show(Menu().render(size, "steam-42", 1.5), size)
         overlay = gamescope.window
-        prop = overlay.get_full_property(game.intern_atom("GAMESCOPE_EXTERNAL_OVERLAY"), Xatom.CARDINAL)
-        assert list(prop.value) == [1]
+        for name, value in (("STEAM_OVERLAY", 1), ("STEAM_INPUT_FOCUS", 1), ("STEAM_GAME", PANEL_APP_ID)):
+            prop = overlay.get_full_property(game.intern_atom(name), Xatom.CARDINAL)
+            assert list(prop.value) == [value]
         pixels = overlay.get_image(0, 0, *size, X.ZPixmap, 0xFFFFFFFF).data
         screenshot = Image.frombytes("RGBA", size, pixels, "raw", "BGRA")
-        assert screenshot.getpixel((5, 5)) == (0, 0, 0, 0)
-        assert screenshot.getpixel((225, 248)) == (255, 227, 91, 255)
-        assert game.get_input_focus().focus.id == window.id
-        assert X.MotionNotify in motion(50)
+        assert screenshot.getpixel((5, 5)) == (0, 0, 0, 255)
+        assert screenshot.getpixel((640, 208)) == (255, 255, 255, 255)
+        assert screenshot.getpixel((640, 240)) == (0, 0, 0, 255)
+        assert screenshot.getpixel((71, 224)) == (255, 255, 255, 255)
+        assert X.MotionNotify not in motion(50)
+        root.change_property(game.intern_atom("GAMESCOPE_FOCUSED_APP"), Xatom.CARDINAL, 32, [PANEL_APP_ID])
+        game.sync()
+        assert gamescope.focus_changed()
+        assert gamescope.focus() == (42, xvfb)
+        gamescope.show(profile_toast(size, "Dark menus"), size, bottom=True)
+        overlay = gamescope.window
+        prop = overlay.get_full_property(game.intern_atom("GAMESCOPE_EXTERNAL_OVERLAY"), Xatom.CARDINAL)
+        assert list(prop.value) == [1]
+        assert overlay.get_full_property(game.intern_atom("STEAM_INPUT_FOCUS"), Xatom.CARDINAL) is None
+        pixels = overlay.get_image(0, 0, *size, X.ZPixmap, 0xFFFFFFFF).data
+        assert Image.frombytes("RGBA", size, pixels, "raw", "BGRA").getpixel((5, 5)) == (0, 0, 0, 0)
+        assert X.MotionNotify in motion(60)
         gamescope.hide()
         root.change_property(game.intern_atom("GAMESCOPE_FOCUSED_APP"), Xatom.CARDINAL, 32, [769])
         game.sync()

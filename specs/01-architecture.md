@@ -20,3 +20,5 @@ Named visual snapshots live under `profiles/library`. Per-game carousel membersh
 The daemon tracks the automatic or explicit profile selection and coordinates the visual pipeline, capture, OCR, deduplication, and speech. A manual read cancels existing speech. Changing context discards stale reads. Expensive adapters initialize on demand.
 
 The installed user service starts the Gaming Mode panel and follows the active Steam game through Gamescope. The panel, Decky and the CLI edit the game defaults through IPC. Full-screen zoom and rectangle selection use separate temporary connections. The daemon restores the active view when a connection ends or the game changes. Panning and previewing a rectangle update live shader parameters without writing a profile.
+
+The controller panel claims input while navigating and uses its own narration connection. The daemon pauses game capture while the connection is open, including during rectangle selection. The connection uses the selected voice rate and English panel labels.

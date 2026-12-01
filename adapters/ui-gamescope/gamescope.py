@@ -1,4 +1,4 @@
-"""Gamescope's external overlay plane and the game's Xwayland pointer."""
+"""Gamescope's interactive overlay and the game's Xwayland pointer."""
 
 import os
 import re
@@ -11,6 +11,7 @@ from Xlib.ext import res, shape
 
 
 X_ERRORS = (error.DisplayError, error.XError, error.ConnectionClosedError)
+PANEL_APP_ID = 0x56444B  # VisionDeck's overlay identity, separate from the base game.
 FOCUS_PROPERTIES = (
     "GAMESCOPE_FOCUSED_APP", "GAMESCOPE_FOCUSED_APP_GFX",
     "GAMESCOPE_FOCUS_DISPLAY", "GAMESCOPE_MOUSE_FOCUS_DISPLAY",
@@ -29,6 +30,7 @@ class Gamescope:
         self.atoms: dict[str, int] = {}
         self.window = None
         self.colormap = None
+        self.passive = False
 
     @classmethod
     def connect(cls) -> "Gamescope | None":
@@ -84,11 +86,14 @@ class Gamescope:
     def focus(self) -> tuple[int, str | None]:
         app = self.property("GAMESCOPE_FOCUSED_APP")
         gfx = self.property("GAMESCOPE_FOCUSED_APP_GFX")
+        panel_focused = app == PANEL_APP_ID
+        if panel_focused:
+            app = gfx
         if not isinstance(app, int) or app == 769 or gfx not in (None, app):
             return 0, None
         target = self.property("GAMESCOPE_FOCUS_DISPLAY")
         pointer = self.property("GAMESCOPE_MOUSE_FOCUS_DISPLAY")
-        if not isinstance(target, bytes) or pointer not in (None, target):
+        if not isinstance(target, bytes) or (not panel_focused and pointer not in (None, target)):
             return app, None
         return app, local_display(target.rstrip(b"\0").decode("ascii", errors="replace"))
 
@@ -127,8 +132,10 @@ class Gamescope:
 
     def show(self, frame: Image.Image, size: tuple[int, int], *, bottom: bool = False) -> None:
         width, height = size
+        if self.window is not None and self.passive != bottom:
+            self.hide()
         if self.window is None:
-            self._create_window(width, height)
+            self._create_window(width, height, passive=bottom)
         else:
             self.window.configure(width=width, height=height)
 
@@ -155,7 +162,7 @@ class Gamescope:
             pixmap.free()
             self.connection.flush()
 
-    def _create_window(self, width: int, height: int) -> None:
+    def _create_window(self, width: int, height: int, *, passive: bool) -> None:
         screen = self.connection.screen()
         visual = next((v for depth in screen.allowed_depths if depth.depth == 32
                        for v in depth.visuals if v.visual_class == X.TrueColor
@@ -168,11 +175,16 @@ class Gamescope:
             colormap=self.colormap, background_pixel=0, border_pixel=0,
         )
         self.window.set_wm_name("VisionDeck")
-        self.window.set_wm_hints(flags=Xutil.InputHint, input=0)
-        if self.connection.has_extension("SHAPE"):
-            self.window.shape_rectangles(shape.SO.Set, shape.SK.Input, X.Unsorted, 0, 0, [])
-        self.window.change_property(self.connection.intern_atom("GAMESCOPE_EXTERNAL_OVERLAY"),
-                                    Xatom.CARDINAL, 32, [1])
+        self.passive = passive
+        self.window.set_wm_hints(flags=Xutil.InputHint, input=int(not passive))
+        if passive:
+            if self.connection.has_extension("SHAPE"):
+                self.window.shape_rectangles(shape.SO.Set, shape.SK.Input, X.Unsorted, 0, 0, [])
+            self.window.change_property(self.atom("GAMESCOPE_EXTERNAL_OVERLAY"), Xatom.CARDINAL, 32, [1])
+        else:
+            # Claim input on our own window only. Removing it returns focus to Gamescope.
+            for name, value in (("STEAM_GAME", PANEL_APP_ID), ("STEAM_OVERLAY", 1), ("STEAM_INPUT_FOCUS", 1)):
+                self.window.change_property(self.atom(name), Xatom.CARDINAL, 32, [value])
 
     def hide(self) -> None:
         if self.window is not None:

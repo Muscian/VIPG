@@ -9,6 +9,8 @@ The **VisionDeck release** workflow publishes two rolling releases.
 
 Each channel keeps the same release page. The workflow builds and checks a replacement before updating the active build in the release notes. It then verifies the public downloads, moves the channel tag to the build commit, and removes the previous assets. Commit-specific filenames let the installer find the right package while publication is in progress.
 
+A merge to `main` queues a Snapshot run for the exact commit created by the merge. Runs wait in the Snapshot queue when merges happen close together. A run that fails its checks leaves the current build active. Rerunning an older commit leaves a newer active Snapshot in place. Check the **VisionDeck release** run for the merge to confirm publication.
+
 ## Build locally
 
 Run from the repository root with Python 3.12 and Node.js installed.
