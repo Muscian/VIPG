@@ -1,6 +1,7 @@
 [Unit]
 Description=VisionDeck accessibility daemon
 After=pipewire.service
+Wants=visiondeck-panel.service
 
 [Service]
 Type=simple

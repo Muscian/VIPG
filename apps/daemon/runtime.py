@@ -10,7 +10,7 @@ from visiondeck_core import (
     VisualFilterConfig,
     valid_key,
 )
-from visiondeck_core.models import PRESETS
+from visiondeck_core.models import PRESETS, FullscreenMagnifier
 from visiondeck_core.reader import Deduplicator, normalize
 from visiondeck_ports import (
     IGameContextAdapter,
@@ -45,6 +45,8 @@ class Runtime:
         self.key = "global"
         self.auto = True
         self.profile = profiles.get(self.key)
+        self.fullscreen: FullscreenMagnifier | None = None
+        self.magnifier_owner: object | None = None
         self.visual.apply(self.profile.visual)
         self.bus = EventBus()
         self.guard = asyncio.Lock()
@@ -91,6 +93,7 @@ class Runtime:
             if (target, auto) != (self.key, self.auto):
                 profile = self.profiles.get(target)
                 self.visual.apply(profile.visual)
+                self.fullscreen = self.magnifier_owner = None
                 await self._invalidate()
                 self.key, self.auto, self.profile = target, auto, profile
                 self.bus.emit({"type": "state", **self.state()})
@@ -102,8 +105,13 @@ class Runtime:
                 raise ContextChanged("The active game changed. Refresh the panel.")
             old = self.profile
             updated = self.profiles.update(key, data)
+            if not updated.visual.enabled:
+                self.fullscreen = self.magnifier_owner = None
             try:
-                self.visual.apply(updated.visual)
+                if self.fullscreen is None:
+                    self.visual.apply(updated.visual)
+                else:
+                    self.visual.apply(updated.visual, fullscreen=self.fullscreen)
             except OSError:
                 # The profile is already durable. Keep the API consistent with disk;
                 # another PATCH (including an empty retry) reapplies the whole snapshot.
@@ -116,6 +124,28 @@ class Runtime:
                 await self._invalidate()
             self.bus.emit({"type": "state", **self.state()})
             return self.state()
+
+    async def magnify(self, owner: object, key: str, view: FullscreenMagnifier) -> None:
+        async with self.guard:
+            if valid_key(key) != self.key:
+                raise ContextChanged("The active game changed.")
+            if not self.profile.visual.enabled:
+                raise ValueError("Turn on visual filters to use full-screen zoom.")
+            if self.magnifier_owner is not None and self.magnifier_owner is not owner:
+                raise ContextChanged("Full-screen zoom is in use by another panel.")
+            if view.zoom == 1:
+                if self.magnifier_owner is owner:
+                    self.visual.apply(self.profile.visual)
+                    self.fullscreen = self.magnifier_owner = None
+            elif self.fullscreen != view:
+                self.visual.apply(self.profile.visual, fullscreen=view)
+                self.fullscreen, self.magnifier_owner = view, owner
+
+    async def release_magnifier(self, owner: object) -> None:
+        async with self.guard:
+            if self.magnifier_owner is owner:
+                self.fullscreen = self.magnifier_owner = None
+                self.visual.apply(self.profile.visual)
 
     async def preset(self, key: str, name: str) -> dict:
         if name not in PRESETS:

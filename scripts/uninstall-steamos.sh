@@ -8,9 +8,16 @@ if [[ -d $data ]]; then
     exec 9>"$data/install.lock"
     flock -x 9
 fi
-if [[ -f $config/systemd/user/visiondeck-daemon.service ]]; then
-    systemctl --user disable --now visiondeck-daemon.service
-    rm -f "$config/systemd/user/visiondeck-daemon.service"
+service=visiondeck-daemon.service
+panel=visiondeck-panel.service
+if [[ -f $config/systemd/user/$service || -f $config/systemd/user/$panel ]]; then
+    if [[ -f $config/systemd/user/$panel ]]; then
+        systemctl --user stop "$panel"
+    fi
+    if [[ -f $config/systemd/user/$service ]]; then
+        systemctl --user disable --now "$service"
+    fi
+    rm -f -- "$config/systemd/user/$service" "$config/systemd/user/$panel"
     systemctl --user daemon-reload
 fi
 if [[ -L $config/vkBasalt/vkBasalt.conf && $(readlink "$config/vkBasalt/vkBasalt.conf") == visiondeck.conf ]]; then

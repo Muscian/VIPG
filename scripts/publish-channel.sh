@@ -37,7 +37,7 @@ $description
 
 Build: \`$build\`
 
-In Desktop Mode, download **$launcher** and open it from Dolphin. It downloads the runtime and offers **Update** when VisionDeck is already installed. With Decky Loader installed, you can add **$plugin** from Decky's developer settings.
+In Desktop Mode, download **$launcher** and open it from Dolphin. It installs the VisionDeck panel and runtime and offers **Update** when VisionDeck is already installed. In Gaming Mode, start a game and hold **L4 + L5 + R4 + R5** to open the panel. For optional Decky integration, add **$plugin** from Decky's developer settings.
 
 [Installation guide](https://github.com/$repo/blob/main/docs/INSTALLATION_STEAM_DECK.md) · [Source for this build](https://github.com/$repo/commit/$commit)
 NOTES

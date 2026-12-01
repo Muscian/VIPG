@@ -10,13 +10,13 @@ Already installed and tested the voice? [Use VisionDeck in a game](#use-visionde
 
 1. In Steam, select **Power → Switch to Desktop**.
 2. Download the **Install-VisionDeck** launcher from your chosen release into **Downloads**. Open it from Dolphin and select **Install**. If Plasma asks whether to run the launcher, confirm that it came from VisionDeck and select **Execute**. [Latest Snapshot](https://github.com/Muscian/VIPG/releases/tag/snapshot) · [GitHub Releases](https://github.com/Muscian/VIPG/releases)
-3. Select **Test voice** and listen for the test sentence. To open the panel with the controller, set up Decky Loader and install the VisionDeck plugin. [Decky Loader installation](https://github.com/SteamDeckHomebrew/decky-loader#installation)
+3. Select **Test voice** and listen for the test sentence. Return to Gaming Mode, start a game, and hold **L4 + L5 + R4 + R5** together to open VisionDeck. [Gaming Mode controls](#use-visiondeck-in-a-game)
 
 ### Update in Desktop Mode
 
-Keep the current launcher and reopen it when you want an update. Once VisionDeck is installed, the launcher shows **Update**. It checks the latest build in its channel, keeps your game profiles, and saves the matching Decky ZIP in **Downloads → VisionDeck**. Use **Open ZIP folder** to find it. Use the Stable launcher for promoted builds or the Snapshot launcher for changes merged to `main`. The earlier alpha launcher was pinned to its release. Download the new launcher once to get the **Update** button.
+Reopen the launcher and choose **Update**. It checks the latest build in its channel and updates the standalone panel, service, and filters while keeping your game profiles. It also saves the matching optional Decky ZIP in **Downloads → VisionDeck**. Use **Open ZIP folder** to find it. Use the Stable launcher for promoted builds or the Snapshot launcher for changes merged to `main`. If you still have a launcher pinned to an early alpha release, download the current launcher. Relaunch games that use the optional Vulkan layer to load updated shaders.
 
-### Gaming Mode with Decky
+### Optional Decky integration
 
 1. If you used the Stable or Snapshot desktop installer, find **VisionDeck-Decky.zip** under **Downloads → VisionDeck**. You can also download the ZIP from the release directly. Keep the file zipped. [GitHub Releases](https://github.com/Muscian/VIPG/releases)
 2. In Gaming Mode, open **… → Decky → Settings**. Enable **Developer mode** in **General**. In **Developer → Third-Party Plugins**, select **Browse** under **Install Plugin from ZIP File** and choose the downloaded ZIP.
@@ -24,36 +24,54 @@ Keep the current launcher and reopen it when you want an update. Once VisionDeck
 
 The store listing requires Decky's approval.
 
-Both methods keep your profiles when you update. Install the current ZIP once to let the panel keep working as the desktop installer updates the service. To pick up a change to the panel itself, install the saved ZIP in Decky. If setup fails, check your connection and available disk space, then try again.
+Both methods keep your profiles when you update. Install the current ZIP once to keep the Decky integration compatible with desktop runtime updates. To update the Decky integration itself, install the saved ZIP in Decky. If setup fails, check your connection and available disk space, then try again.
 
 ## Use VisionDeck in a game
+
+### Open the VisionDeck panel
+
+1. Start a game in Gaming Mode and hold **L4 + L5 + R4 + R5** together for a quarter second. The installed VisionDeck service follows the game in focus. Opening the panel and reading the screen require only the installation and the built-in Steam Deck controller.
+2. Use **L4** and **L5** to move the yellow focus, **R4** to select, and **R5** to go back. Hold all four grips again to close the panel from any page. VisionDeck displays the active profile below its title.
+
+Steam Input keeps sending any grip commands assigned by the game while VisionDeck listens. If the game reacts to the grips while you use the panel, open **Controller Settings → Edit Layout** and clear **L4**, **L5**, **R4**, and **R5** for that title. If the panel is hidden, try turning off the Steam performance overlay in Quick Access and open VisionDeck again.
+
+### Magnify the whole game frame
+
+First [enable the Vulkan layer](#enable-visual-filters) for an Xwayland game that accepts a normal mouse pointer. In the game's Steam Input layout, set **Trackpads → Right Trackpad Behavior → As Mouse**. This setting lets VisionDeck divert the trackpad's mouse events while zoomed.
+
+1. Open the VisionDeck panel, select **Turn visual filters on**, and press **R5** to return to the game.
+2. Tap **R4**. On release, the center of the game frame fills the viewport at **1.5×**. Each tap increases zoom by **0.5×** up to **6×**. Tap **R5** to decrease by **0.5×**.
+3. While zoomed, slide a finger on the right trackpad to move the view. Lift and touch down again to start another swipe. Zoom changes keep the current center within the available frame. At **1×**, VisionDeck restores the full frame with your profile filters and returns the trackpad to its Steam Input mouse behavior. The next zoom starts in the center.
+
+The panel leaves keyboard and gamepad focus on the game. During full-screen zoom, VisionDeck holds the Xwayland pointer, which also affects external mice and any other control mapped to mouse events. Use a normal gamepad binding for those controls if you need them while zoomed. Leaving the game for the Steam menu, switching games, or exiting the game releases the pointer and clears the temporary zoom.
+
+Games that hold an exclusive pointer grab may require releasing the mouse from a game menu or changing the game's mouse capture setting. Native Wayland and games using raw relative mouse input can require a different integration.
 
 ### Read the screen
 
 1. Start a game and pause on a menu or dialogue with visible text.
-2. Press **…** on the Steam Deck and open **Decky → VisionDeck**. Choose **Read full screen** to hear the text. Screen reading can be used without adding any Steam launch options.
-3. To focus on subtitles, open **Screen regions → Subtitles (OCR)** and adjust the rectangle to cover the subtitle area. Choose **Read region now** to check the region, or turn on **Read subtitles automatically**. The panel also lets you set the voice language and speech rate.
+2. Open the VisionDeck panel and choose **Read full screen** or **Read selected region**. VisionDeck closes the panel before taking a capture. To read subtitles continuously, choose **Turn automatic reading on**. The default region covers the lower portion of the screen and the default sample interval is 750 ms.
+3. To adjust the region, voice language, or speech rate, use the CLI below or open **… → Decky → VisionDeck**. In Decky, use **Screen regions → Subtitles (OCR)** to adjust the rectangle. Decky and the CLI can trigger screen reading without a game launch option.
 
-To read with the menu closed, open **Game → Controller → Edit Layout → Back Grips**, bind **Keyboard → F8** to L4 or R4, and save the layout. **Read subtitles automatically** samples the region every 750 ms by default.
+To read with the panel closed, bind **Keyboard → F8** to a spare button in the game's controller layout. If you use the standalone panel, keep its four grips free of game bindings.
 
 ### Enable visual filters
 
-1. Close the game. In the Steam library, open **Game → ⚙ → Properties → General → Launch Options**.
-2. Enter the line shown under **Visual filters → Enable filters for a game** in VisionDeck. For a standard Steam Deck account, the line is:
+To use the optional Vulkan layer, close the game and enter the following in **Game → ⚙ → Properties → General → Launch Options**.
 
 ```text
 "/home/deck/.local/share/visiondeck/launch" %command%
 ```
 
-3. Start the game again. Open **… → Decky → VisionDeck** and choose **Visual filters → Apply preset → High contrast**. You can also try **Subtitle magnifier**, **Edge enhancement**, or **Color vision correction**.
+Start the game again and choose **High contrast** from the VisionDeck panel's **Choose a visual preset** menu, or **Visual filters → Apply preset** in Decky. Other presets include **Subtitle magnifier**, **Edge enhancement**, and **Color vision correction**.
 
-Keep any existing launch arguments and use `%command%` once. The launcher selects the VisionDeck configuration and disables the system vkBasalt layer for that process. Filters require a Vulkan renderer. Proton can use DXVK for Direct3D 9–11 or VKD3D-Proton for Direct3D 12.
+Keep any existing launch arguments and use `%command%` once. Existing launch options with `--panel` also work. The launcher selects the VisionDeck configuration and disables the system vkBasalt layer for that process. Filters require a Vulkan renderer. Proton can use DXVK for Direct3D 9–11 or VKD3D-Proton for Direct3D 12.
 
 **Anti-cheat.** Check whether the game allows post-processing layers before enabling them. Remove the launch option to play with the layer off.
 
 ### Adjust your game profile
 
-Check that the panel shows **Profile steam-…** for the active title. Changes are saved to the profile shown in the panel. Under **Screen regions**, select **Dynamic zone 1** to change the first local filter. Move a full-width region by reducing its width first. Percentages are relative to the upper-left corner. The magnifier has independent source and destination rectangles that you can also adjust from the CLI.
+Check that the panel shows **Profile steam-…** for the active title. Changes are saved to the profile shown in the panel. In Decky, open **Screen regions** and select **Dynamic zone 1** to change the first local filter. Move a full-width region by reducing its width first. Percentages are relative to the upper-left corner. The subtitle magnifier has independent source and destination rectangles that you can also adjust from the CLI. Full-screen zoom and pan reset when the game loses focus.
 
 ![A subtitle region at the bottom of the screen and a bordered magnified copy above it](regions.svg)
 
@@ -98,6 +116,8 @@ Add `--appendconfig "/home/deck/.config/visiondeck/retroarch.cfg"` to your exist
 | Symptom | What to check |
 |---|---|
 | The panel reports a connection error | Run `systemctl --user restart visiondeck-daemon.service` and check `journalctl --user -u visiondeck-daemon.service -n 60`. |
+| The four grips do nothing | Start a game from Steam in Gaming Mode, then hold all four built-in grips together for a quarter second. Check `systemctl --user status visiondeck-panel.service` and `journalctl --user -u visiondeck-panel.service -n 60`. Try turning off the Steam performance overlay. |
+| The right trackpad still moves the game camera while zoomed | Confirm **Right Trackpad Behavior → As Mouse** in the selected layout. Games that use native Wayland, raw relative mouse events, or their own exclusive pointer grab may require a different input path. Return to 1× or turn off visual filters if the game needs those controls. |
 | Capture shows a black screen | Check `visiondeck health` after a read. In Gaming Mode it should report `pipewire`. Use `pw-dump` to find the Gamescope Video/Source node. X11 capture may show only Xwayland windows. |
 | The session needs a specific PipeWire node | Add `VISIONDECK_PIPEWIRE_NODE=42` to `~/.config/visiondeck/session.env`, using the actual node ID. Restart the service and check the ID again after changing sessions. |
 | Wayland Desktop Mode returns no image | grim requires a compositor that exposes screencopy. X11 sessions use XCB. From the intended session, run `systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XAUTHORITY` and restart the service. |
@@ -113,7 +133,9 @@ Add `--appendconfig "/home/deck/.config/visiondeck/retroarch.cfg"` to your exist
 
 Linux validation covered profiles, deduplication, IPC, events, and manual read priority. It also built the UI, recognized text with RapidOCR, and synthesized WAV audio in both languages. The capture test cropped an 80 × 60 region from a 160 × 120 PipeWire source. With Mesa lavapipe, Xvfb, and a 64-bit Vulkan process, the three shaders loaded and changed pixels during play. The i686 library was cross-compiled. Installation was tested in isolated directories with a substitute service manager, and the unit was checked with systemd-analyze. Reinstalling and uninstalling preserved an AppID profile and pre-existing vkBasalt settings. An end-to-end RetroArch test recognized a Spanish prompt meaning “Continue the mission” and produced a 22,050 Hz WAV. Both Slang preset stages were compiled and validated as SPIR-V.
 
-For hardware acceptance, launch a native Vulkan game, a Proton/DXVK game, a Proton/VKD3D game, and an EmuDeck ROM. In each case, check the AppID with the Quick Access Menu open and closed. Adjust the magnifier, trigger F8, and verify a subtitle change. Record SteamOS and Decky versions, game architecture, and capture backend. Compare frame times and power consumption in the same scene with automatic reading on and off. Physical validation, including speaker playback and 32-bit Vulkan execution, is pending.
+The Gaming Mode panel has Linux tests for Deck report decoding, a staggered four-grip hold, single-press priority, centered zoom, trackpad movement and edge limits, and releasing the temporary view and pointer at 1×. The panel follows two simulated games with empty launch options and reconnects when the graphical session changes. An Xvfb test checks the panel's transparent margin, visible focus, detection of the layer in the game's process, and real X11 pointer events before, during, and after a grab. A Vulkan sample running on Mesa lavapipe verified the full-viewport shader at 1×, centered at 6×, panned to an edge, and restored to 1×. The local Snapshot package installs both user units, and the installed panel executable detected two simulated X11 sessions with an empty `DISPLAY` environment.
+
+For hardware acceptance, install or update from Snapshot in Desktop Mode, return to Gaming Mode with Decky disabled or absent, and launch two games with empty Launch Options. Open the panel in each game, check the displayed profile, and read text aloud. Test switching back to Desktop Mode, returning to Gaming Mode, and suspending and resuming. Then enable the Vulkan layer for an Xwayland game and check zoom, edge limits, and right-trackpad recovery at 1×. Verify Steam Input mouse routing and check for conflicts with raw input and the performance overlay. Test native Vulkan, Proton/DXVK, Proton/VKD3D, and EmuDeck. Record SteamOS version, game architecture, rendering path, and capture backend. Speaker playback, 32-bit Vulkan execution, and performance and battery measurements also require hardware checks.
 
 ## Uninstall
 
@@ -128,20 +150,20 @@ Your profiles remain in `~/.config/visiondeck/profiles/`. Remove the Steam launc
 In Steam, select **Power → Switch to Desktop**. Open the repository folder in Dolphin, right-click, and choose **Open Terminal Here**.
 
 ```bash
-./scripts/install-steamos.sh
-systemctl --user status visiondeck-daemon.service --no-pager
+./scripts/setup-steamos.sh
+systemctl --user status visiondeck-daemon.service visiondeck-panel.service --no-pager
 ~/.local/share/visiondeck/venv/bin/visiondeck health
 ```
 
-The script verifies native libraries, sets up Python 3.12 and a virtual environment, installs RapidOCR, and downloads the Latin-script recognizer and the English and Spanish voices. Model downloads are checked against SHA-256 hashes, and the installer retrieves the voice model cards. If npm is available, it builds the panel using the lockfile. Otherwise, it uses the bundled build. You can rerun the installer to update while keeping your profiles.
+The script installs the standalone panel, verifies native libraries, sets up Python 3.12 and a virtual environment, installs RapidOCR, and downloads the Latin-script recognizer and the English and Spanish voices. Model downloads are checked against SHA-256 hashes, and the installer retrieves the voice model cards. You can rerun the installer to update while keeping your profiles. For the optional Decky integration from source, run `./scripts/install-steamos.sh` to package the Decky frontend.
 
 | Path under your home directory | Contents |
 |---|---|
-| `.local/share/visiondeck/` | Environment, models, shaders, launcher, and VisionDeck.zip |
+| `.local/share/visiondeck/` | Environment with the standalone panel, models, shaders, and launcher |
 | `.config/visiondeck/profiles/` | Global and per-game overrides |
 | `.config/vkBasalt/visiondeck.conf` | VisionDeck shader configuration |
 | `.local/share/vulkan/implicit_layer.d/visiondeck-*.json` | 32-bit and 64-bit manifests |
-| `.config/systemd/user/visiondeck-daemon.service` | User service |
+| `.config/systemd/user/visiondeck-{daemon,panel}.service` | User services |
 | `homebrew/plugins/VisionDeck/` | Quick Access Menu plugin |
 
 If the installer says Decky manages the plugin directory, turn on **Developer mode** and use **Install plugin from ZIP** with `~/.local/share/visiondeck/VisionDeck.zip`. Return to Gaming Mode or reload the plugin from Decky settings.

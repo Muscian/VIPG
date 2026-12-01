@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Keep launch options written for earlier panel builds working.
+if [[ ${1:-} == --panel ]]; then
+    shift
+fi
 [[ $# -gt 0 ]] || { echo "Usage: launch game [arguments…]" >&2; exit 2; }
 config=${XDG_CONFIG_HOME:-$HOME/.config}
 export ENABLE_VKBASALT=1 DISABLE_VKBASALT=1

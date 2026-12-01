@@ -11,7 +11,7 @@ from aiohttp import WSMsgType, web
 from PIL import Image
 from pydantic import Field
 from visiondeck_core import ProfileStore
-from visiondeck_core.models import Model
+from visiondeck_core.models import FullscreenMagnifier, Model
 
 from .paths import config_dir, data_dir, socket_path
 from .runtime import ContextChanged, Runtime
@@ -37,6 +37,10 @@ class Read(Model):
 
 class Speak(Model):
     text: str = Field(min_length=1, max_length=4000)
+
+
+class Magnify(FullscreenMagnifier, Select):
+    pass
 
 
 @web.middleware
@@ -125,6 +129,36 @@ def applications(rt: Runtime) -> tuple[web.Application, web.Application]:
             peers.discard(ws)
         return ws
 
+    async def magnifier(req: web.Request) -> web.WebSocketResponse:
+        ws = web.WebSocketResponse(max_msg_size=4096)
+        await ws.prepare(req)
+        peers.add(ws)
+        try:
+            while True:
+                # Recover the normal view when a client or its graphical session stalls.
+                msg = await ws.receive(timeout=3)
+                if msg.type != WSMsgType.TEXT:
+                    break
+                try:
+                    data = Magnify.model_validate_json(msg.data)
+                    await rt.magnify(ws, data.key, FullscreenMagnifier(
+                        zoom=data.zoom, x=data.x, y=data.y,
+                    ))
+                except (ContextChanged, ValueError, OSError) as exc:
+                    await ws.send_json({"error": str(exc)})
+                    break
+                await ws.send_json({"zoom": data.zoom})
+        except (TimeoutError, ConnectionError):
+            pass
+        finally:
+            peers.discard(ws)
+            try:
+                await rt.release_magnifier(ws)
+            except OSError as exc:
+                rt.last_error = str(exc)
+            await ws.close()
+        return ws
+
     async def retroarch(req: web.Request) -> web.Response:
         if req.headers.get("Origin"):
             raise web.HTTPForbidden()
@@ -145,6 +179,7 @@ def applications(rt: Runtime) -> tuple[web.Application, web.Application]:
     api.router.add_get("/v1/state", state)
     api.router.add_get("/v1/health", health)
     api.router.add_get("/v1/events", events)
+    api.router.add_get("/v1/magnifier", magnifier)
     for method, pattern in [
         ("POST", "preset|read|speak|cancel"),
         ("PATCH", "profile"),

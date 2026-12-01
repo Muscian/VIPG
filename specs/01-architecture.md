@@ -4,7 +4,7 @@ Core depends on the standard library and Pydantic. Ports depends on Core. Adapte
 
 | Port | Contract |
 |---|---|
-| IVisualPipelineAdapter | `apply(VisualFilterConfig)` applies the entire visual configuration |
+| IVisualPipelineAdapter | `apply(VisualFilterConfig, fullscreen=…)` applies the visual configuration and any temporary full-screen view |
 | IScreenCaptureAdapter | `capture(ScreenRegion)` returns a cropped PIL RGB image. `close()` releases the stream. |
 | IOCREngineAdapter | `recognize(image)` returns lines in reading order |
 | ITTSEngineAdapter | `speak(text, config, manual)` queues speech. `cancel()` and `close()` interrupt synthesis and playback. |
@@ -16,3 +16,5 @@ Core depends on the standard library and Pydantic. Ports depends on Core. Adapte
 The effective profile merges factory defaults, `global.json`, and the game's override in that order. Objects merge by key and lists replace inherited lists in full. Each file stores only explicit changes and `schema_version`. Profile IDs determine the paths. A single writer serializes updates, validates the affected profiles, and atomically replaces complete files. Core publishes change events after saving. Consumers that fall behind can fetch the current state.
 
 The daemon tracks the automatic or explicit profile selection and coordinates the visual pipeline, capture, OCR, deduplication, and speech. A manual read cancels existing speech. Changing context discards stale reads. Expensive adapters initialize on demand.
+
+The installed user service starts the Gaming Mode panel and follows the active Steam game through Gamescope. The panel edits the active profile through IPC just like Decky and the CLI. Its full-screen zoom state is temporary and travels over a separate IPC connection. The daemon restores the profile's visual settings when the connection ends or the profile changes. Panning replaces the live shader parameters without writing a profile.

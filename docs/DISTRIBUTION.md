@@ -23,8 +23,8 @@ Choose a new destination directory. The build renders the installation guide as 
 | File | Purpose |
 |---|---|
 | `Install-VisionDeck.desktop` | Desktop Mode launcher |
-| `VisionDeck-SteamOS.tar.gz` | Runtime package that the launcher downloads and verifies |
-| `VisionDeck-Decky.zip` | Decky test package for **Install plugin from ZIP** |
+| `VisionDeck-SteamOS.tar.gz` | Runtime with the standalone Gaming Mode panel, verified by the launcher |
+| `VisionDeck-Decky.zip` | Optional Decky package for **Install plugin from ZIP** |
 
 The default local build makes a versioned launcher. Use `--channel snapshot` or `--channel stable` to build a launcher for a rolling channel. It fetches that channel's current runtime and uses the checksum in GitHub's release metadata.
 

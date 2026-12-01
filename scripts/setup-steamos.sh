@@ -25,8 +25,10 @@ if [[ ${2:-} == --decky ]]; then
         fi
     fi
 fi
+service=visiondeck-daemon.service
+panel=visiondeck-panel.service
 if [[ -n $revision && -f $data/revision && $(cat "$data/revision") == "$revision" ]]; then
-    if timeout 5 "$data/venv/bin/visiondeck" health; then
+    if systemctl --user is-active --quiet "$panel" && timeout 5 "$data/venv/bin/visiondeck" health; then
         exit 0
     fi
 fi
@@ -42,7 +44,7 @@ if [[ ! -x $uv ]]; then
     install -m755 "$scratch/uv-x86_64-unknown-linux-gnu/uv" "$uv"
 fi
 export UV_PYTHON_INSTALL_DIR="$data/python" UV_CACHE_DIR="$data/cache"
-echo "Setting up the service and speech models…"
+echo "Setting up the VisionDeck panel, service, and speech models…"
 mkdir -p "$data/environments"
 environment=$(mktemp -d "$data/environments/install.XXXXXXXX")
 cleanup() {
@@ -65,6 +67,11 @@ install -m644 "$repo/LICENSE" "$data/LICENSE"
 if [[ -f $repo/docs/install-guide.html ]]; then
     install -m644 "$repo/docs/install-guide.html" "$scratch/install-guide.html"
 fi
+for unit in "$service" "$panel"; do
+    if [[ -e $config/systemd/user/$unit || -L $config/systemd/user/$unit ]]; then
+        cp -a -- "$config/systemd/user/$unit" "$scratch/$unit"
+    fi
+done
 "$py" "$repo/scripts/configure.py"
 if [[ ! -e $config/vkBasalt/vkBasalt.conf && ! -L $config/vkBasalt/vkBasalt.conf ]]; then
     ln -s visiondeck.conf "$config/vkBasalt/vkBasalt.conf"
@@ -80,11 +87,11 @@ ln -s "$environment" "$scratch/venv"
 # Place the replacement on the same filesystem for atomic activation.
 mv -Tf "$scratch/venv" "$data/venv.next"
 mv -Tf "$data/venv.next" "$data/venv"
-service=visiondeck-daemon.service
 if systemctl --user daemon-reload && systemctl --user enable --now "$service" &&
    systemctl --user restart "$service"; then
     for attempt in {1..15}; do
-        if timeout 2 "$data/venv/bin/visiondeck" health 2>"$scratch/health.err"; then
+        if timeout 2 "$data/venv/bin/visiondeck" health 2>"$scratch/health.err" &&
+           systemctl --user is-active --quiet "$panel"; then
             if [[ -f $scratch/install-guide.html ]]; then
                 mv -Tf "$scratch/install-guide.html" "$data/install-guide.html"
             fi
@@ -101,13 +108,24 @@ if systemctl --user daemon-reload && systemctl --user enable --now "$service" &&
     done
     cat "$scratch/health.err" >&2
 fi
+systemctl --user stop "$panel" || true
+if [[ -z $previous ]]; then
+    systemctl --user disable --now "$service" || true
+fi
+for unit in "$service" "$panel"; do
+    if [[ -e $scratch/$unit || -L $scratch/$unit ]]; then
+        mv -Tf "$scratch/$unit" "$config/systemd/user/$unit"
+    else
+        rm -f -- "$config/systemd/user/$unit"
+    fi
+done
+systemctl --user daemon-reload || true
 if [[ -n $previous ]]; then
     ln -s "$previous" "$data/venv.next"
     mv -Tf "$data/venv.next" "$data/venv"
     systemctl --user restart "$service" || true
 else
-    systemctl --user disable --now "$service" || true
     rm -f -- "$data/venv"
 fi
-echo "The VisionDeck service could not start." >&2
+echo "The VisionDeck service or Gaming Mode panel could not start." >&2
 exit 1
