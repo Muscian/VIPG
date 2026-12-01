@@ -38,6 +38,10 @@ def main() -> None:
             "speak",
             "patch",
             "preset",
+            "save-profile",
+            "load-profile",
+            "include-profile",
+            "exclude-profile",
         ],
     )
     parser.add_argument("value", nargs="?")
@@ -49,11 +53,13 @@ def main() -> None:
         client = Client()
         if args.action in {"health", "state"}:
             return await client.request("GET", "/v1/" + args.action)
-        if args.action in {"context", "speak", "patch", "preset"} and not args.value:
+        if args.action in {
+            "context", "speak", "patch", "preset", "load-profile", "include-profile", "exclude-profile",
+        } and not args.value:
             parser.error("This action requires a value")
         if args.action == "context":
             return await client.request("PUT", "/v1/context", {"key": args.value})
-        if args.action in {"patch", "preset"}:
+        if args.action in {"patch", "preset", "save-profile", "load-profile", "include-profile", "exclude-profile"}:
             key = args.key or (await client.request("GET", "/v1/state"))["key"]
             if args.action == "patch":
                 return await client.request(
@@ -61,9 +67,12 @@ def main() -> None:
                     "/v1/profile",
                     {"key": key, "patch": json.loads(args.value)},
                 )
-            return await client.request(
-                "POST", "/v1/preset", {"key": key, "name": args.value}
-            )
+            if args.action in {"preset", "save-profile", "load-profile"}:
+                field = "id" if args.action == "load-profile" else "name"
+                return await client.request("POST", "/v1/" + args.action, {"key": key, field: args.value})
+            return await client.request("POST", "/v1/carousel", {
+                "key": key, "id": args.value, "included": args.action == "include-profile",
+            })
         body = (
             {"text": args.value}
             if args.action == "speak"

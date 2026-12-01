@@ -3,9 +3,10 @@ import struct
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 from vd_tts import Speech
 from vd_visual import VkBasalt
-from visiondeck_core import ScreenReaderConfig, VisualFilterConfig
+from visiondeck_core import ScreenReaderConfig, ScreenRegion, VisualFilterConfig
 
 
 def test_uniforms_match_shader_slots(tmp_path: Path) -> None:
@@ -17,11 +18,23 @@ def test_uniforms_match_shader_slots(tmp_path: Path) -> None:
             "enabled": True,
             "zones": [{"invert": True}],
             "magnifier": {"enabled": True, "zoom": 3},
+            "filters": [
+                {"kind": "edge", "enabled": False},
+                {"kind": "tone", "region": {"x": 0.5, "width": 0.5}},
+                {"kind": "edge", "kernel": "scharr", "radius": 3},
+                {"kind": "glare"},
+            ],
         }
     )
-    v.apply(cfg)
-    values = struct.unpack("<48f", (target / "visiondeck.bin").read_bytes())
+    v.apply(cfg, selection=ScreenRegion(x=0.1, y=0.2, width=0.4, height=0.5))
+    values = struct.unpack("<148f", (target / "visiondeck.bin").read_bytes())
     assert values[0] == 1 and values[8:11] == (1, 1, 3) and values[26] == 1
+    assert values[44:48] == pytest.approx((0.1, 0.2, 0.4, 0.5))
+    assert values[48] == 3
+    assert values[52:56] == (0.5, 0, 0.5, 1)
+    assert values[56] == 1 and values[68:76] == pytest.approx((2, 0.75, 0.08, 3, 1, 0, 0, 0))
+    assert values[80:88] == pytest.approx((3, 0.72, 0.12, 8, 1, 0.75, 0, 0))
+    assert not any(values[88:])
     assert str(shader) in (target / "visiondeck.conf").read_text()
 
 

@@ -1,41 +1,203 @@
+from dataclasses import dataclass
+
 from PIL import Image, ImageDraw, ImageFont
+from visiondeck_core.models import EdgeFilter, GlareFilter, MAX_FILTERS, RegionalFilter, ScreenRegion, ToneFilter
 
 
-PRESETS = {
-    "contrast": "High contrast",
-    "magnifier": "Subtitle magnifier",
-    "edges": "Edge enhancement",
-    "color": "Color vision correction",
+FILTER_TYPES = {
+    "tone": ("Gamma and contrast", ToneFilter),
+    "edge": ("Edge enhancement", EdgeFilter),
+    "glare": ("Bright background contrast (experimental)", GlareFilter),
 }
+
+
+@dataclass(frozen=True)
+class Parameter:
+    label: str
+    minimum: float = 0
+    maximum: float = 1
+    step: float = 0.05
+    choices: tuple[str, ...] = ()
+
+    def change(self, draft: RegionalFilter, field: str, direction: int) -> None:
+        value = getattr(draft, field)
+        if self.choices:
+            value = self.choices[(self.choices.index(value) + direction) % len(self.choices)]
+        else:
+            minimum = draft.preserve_low if field == "preserve_high" else self.minimum
+            maximum = draft.preserve_high if field == "preserve_low" else self.maximum
+            adjusted = min(maximum, max(minimum, round(value + direction * self.step, 4)))
+            value = int(adjusted) if isinstance(value, int) else adjusted
+        setattr(draft, field, value)
+
+
+PARAMETERS = {
+    "tone": {
+        "preserve_low": Parameter("Preserve from"),
+        "preserve_high": Parameter("Preserve through"),
+        "shadow_gamma": Parameter("Shadow gamma", 0.25, 4, 0.1),
+        "highlight_gamma": Parameter("Highlight gamma", 0.25, 4, 0.1),
+        "shadow_contrast": Parameter("Shadow contrast", 0.25, 4, 0.1),
+        "highlight_contrast": Parameter("Highlight contrast", 0.25, 4, 0.1),
+    },
+    "edge": {
+        "kernel": Parameter("Kernel", choices=("sobel", "scharr", "laplacian")),
+        "strength": Parameter("Strength"),
+        "threshold": Parameter("Edge threshold", 0, 0.99),
+        "radius": Parameter("Radius (pixels)", 1, 4, 1),
+        "dark_edges": Parameter("Dark edges"),
+    },
+    "glare": {
+        "threshold": Parameter("Background threshold", 0.4, 0.95),
+        "softness": Parameter("Threshold transition", 0.01, 0.25, 0.01),
+        "radius": Parameter("Neighborhood (pixels)", 2, 32, 1),
+        "strength": Parameter("Strength"),
+        "peak": Parameter("Peak output luminance", 0.2, 1),
+    },
+}
+
+
+@dataclass(frozen=True)
+class Row:
+    label: str
+    checked: bool | None = None
 
 
 class Menu:
     def __init__(self) -> None:
         self.profile: dict = {}
+        self.default_visual: dict = {}
+        self.library: dict[str, str] = {}
+        self.carousel: list[str] = []
+        self.active_saved: str | None = None
+        self.revision = 0
         self.zoom_available = False
-        self.presets = False
+        self.page = "home"
+        self.parents: list[tuple[str, int]] = []
         self.index = 0
         self.message = ""
+        self.saved_id = ""
+        self.draft: RegionalFilter | None = None
+        self.draft_index: int | None = None
+        self.draft_revision = 0
+        self.parameter = ""
+        self.original_value = None
 
-    def options(self) -> dict[str, str]:
-        if self.presets:
-            return PRESETS
-        visual = self.profile.get("visual", {}).get("enabled", False)
-        reader = self.profile.get("reader", {}).get("continuous", False)
+    def update(self, state: dict) -> None:
+        self.profile = state["profile"]
+        self.default_visual = state.get("default_visual", self.profile.get("visual", {}))
+        self.library = {saved["id"]: saved["name"] for saved in state.get("library", [])}
+        self.carousel = state.get("carousel", [])
+        self.active_saved = state.get("active_saved")
+        self.revision = state.get("visual_revision", 0)
+        self.index = min(self.index, len(self.options()) - 1)
+
+    def push(self, page: str) -> None:
+        self.parents.append((self.page, self.index))
+        self.page, self.index = page, 0
+
+    def back(self) -> None:
+        self.page, self.index = self.parents.pop()
+        self.index = min(self.index, len(self.options()) - 1)
+
+    def finish_filter(self) -> None:
+        while self.page != "filters":
+            self.back()
+        self.draft = None
+
+    def open_filter(self, kind: str, index: int | None = None) -> None:
+        model = FILTER_TYPES[kind][1]
+        self.draft = model() if index is None else model.model_validate(self.default_visual["filters"][index])
+        self.draft_index, self.draft_revision = index, self.revision
+        self.push("edit")
+
+    def options(self) -> dict[str, Row]:
+        visual = self.default_visual
+        if self.page == "home":
+            return {
+                "visual": Row("Enable visual filters", visual.get("enabled", False)),
+                "filters": Row("Regional filters"),
+                "profiles": Row("Saved profiles and carousel"),
+                "read": Row("Read selected region"),
+                "read_full": Row("Read full screen"),
+                "reader": Row("Read subtitles automatically", self.profile.get("reader", {}).get("continuous", False)),
+            }
+        if self.page == "filters":
+            entries = visual.get("filters", [])
+            rows = {"add": Row("Add filter")} if len(entries) < MAX_FILTERS else {}
+            rows.update({
+                str(i): Row(f"{i + 1}. {FILTER_TYPES[f['kind']][0]}", f["enabled"])
+                for i, f in enumerate(entries)
+            })
+            rows["pip"] = Row("Subtitle magnifier", visual.get("magnifier", {}).get("enabled", False))
+            return rows
+        if self.page == "types":
+            return {kind: Row(label) for kind, (label, _) in FILTER_TYPES.items()}
+        if self.page == "edit":
+            region = "Full screen" if self.draft.region == ScreenRegion() else "Rectangle"
+            rows = {
+                "enabled": Row("Enable this filter", self.draft.enabled),
+                "parameters": Row("Filter parameters"),
+                "full": Row("Full-screen region", region == "Full screen"),
+                "rectangle": Row("Select rectangle in game"),
+                "save": Row("Save filter"),
+            }
+            if self.draft_index is not None:
+                rows["remove"] = Row("Remove filter")
+            return rows
+        if self.page == "parameters":
+            rows = {}
+            for key, spec in PARAMETERS[self.draft.kind].items():
+                value = getattr(self.draft, key)
+                if isinstance(value, bool):
+                    rows[key] = Row(spec.label, value)
+                else:
+                    text = value.title() if isinstance(value, str) else f"{value:g}"
+                    rows[key] = Row(f"{spec.label}  ·  {text}")
+            return rows
+        if self.page == "parameter":
+            return {self.parameter: self.parameter_row()}
+        if self.page == "profiles":
+            return {
+                "save": Row("Save current visual profile"),
+                **{identifier: Row(name, identifier in self.carousel)
+                   for identifier, name in self.library.items()},
+            }
         return {
-            "visual": "Turn visual filters off" if visual else "Turn visual filters on",
-            "presets": "Choose a visual preset",
-            "read": "Read selected region",
-            "read_full": "Read full screen",
-            "reader": "Turn automatic reading off" if reader else "Turn automatic reading on",
+            "member": Row("Include in this game's carousel", self.saved_id in self.carousel),
+            "load": Row("Load as game default"),
         }
 
-    def move(self, offset: int) -> None:
-        self.index = (self.index + offset) % len(self.options())
+    def parameter_row(self) -> Row:
+        spec = PARAMETERS[self.draft.kind][self.parameter]
+        value = getattr(self.draft, self.parameter)
+        text = value.title() if isinstance(value, str) else f"{value:g}"
+        return Row(f"{spec.label}  ·  {text}")
 
-    def show_presets(self, show: bool) -> None:
-        self.presets = show
-        self.index = 0 if show else 1
+    def move(self, offset: int) -> None:
+        if self.page == "parameter":
+            PARAMETERS[self.draft.kind][self.parameter].change(self.draft, self.parameter, offset)
+        else:
+            self.index = (self.index + offset) % len(self.options())
+
+    def subtitle(self) -> str:
+        if self.page == "home":
+            if not self.zoom_available:
+                return "Full-screen zoom needs game setup"
+            return "Visual edits apply to the game default" if self.active_saved else ""
+        if self.page == "filters":
+            return "Filters apply in list order"
+        if self.page == "types":
+            return "Choose filter type"
+        if self.page == "edit":
+            if tuple(self.options())[self.index] == "rectangle":
+                return "Left stick top left  ·  Right stick bottom right  ·  R4 saves"
+            return FILTER_TYPES[self.draft.kind][0]
+        if self.page in ("parameters", "parameter"):
+            return "Filter parameters"
+        if self.page == "profiles":
+            return "L4 / L5 switch included profiles while playing"
+        return self.library.get(self.saved_id, "")
 
     def render(self, size: tuple[int, int], key: str, zoom: float) -> Image.Image:
         scale = min(size[0] / 1280, size[1] / 800)
@@ -53,35 +215,54 @@ class Menu:
 
         def label(x: int, y: int, text: str, font: ImageFont.FreeTypeFont,
                   color: str = "white", anchor: str = "lt") -> None:
+            available = px(874 - x) if anchor == "lt" else px(x - 32)
+            if draw.textlength(text, font=font) > available:
+                while draw.textlength(text + "…", font=font) > available:
+                    text = text[:-1]
+                text += "…"
             draw.text((px(x), px(y)), text, fill=color, font=font, anchor=anchor)
 
         label(32, 28, "VisionDeck", title)
         label(872, 40, f"{zoom:g}×", row, anchor="rt")
-        label(32, 94, f"Profile {key}" if len(key) <= 46 else f"Profile {key[:43]}…", body)
-        if self.presets:
-            label(32, 142, "Visual presets", body)
-        elif not self.zoom_available:
-            label(32, 142, "Full-screen zoom needs game setup", body)
+        active = self.library.get(self.active_saved, "Game default")
+        label(32, 94, f"{active}  ·  {key}", body)
+        label(32, 142, self.subtitle(), body)
 
-        for index, name in enumerate(self.options().values()):
-            y = 190 + 67 * index
-            selected = index == self.index
+        rows = list(self.options().values())
+        start = min(max(0, self.index - 3), max(0, len(rows) - 5))
+        for i, item in enumerate(rows[start:start + 5], start):
+            y = 190 + 67 * (i - start)
+            selected = i == self.index
+            ink = "#090b10" if selected else "white"
             draw.rounded_rectangle((px(30), px(y), px(874), px(y + 57)),
                                    radius=px(7), fill="#ffe35b" if selected else "#282d3d")
-            label(49, y + 12, name, row, "#090b10" if selected else "white")
+            if item.checked is not None:
+                draw.rectangle((px(50), px(y + 15), px(77), px(y + 42)),
+                               outline=ink, width=max(1, px(3)))
+                if item.checked:
+                    draw.line([(px(55), px(y + 29)), (px(62), px(y + 36)), (px(73), px(y + 20))],
+                              fill=ink, width=max(1, px(4)))
+            label(94 if item.checked is not None else 49, y + 12, item.label, row, ink)
 
         if self.message:
-            lines = [""]
-            for word in self.message.split():
-                line = f"{lines[-1]} {word}".strip()
-                if draw.textlength(line, font=body) > px(832) and lines[-1]:
-                    lines.append(word)
-                else:
-                    lines[-1] = line
-            if len(lines) > 2:
-                lines[1] += "…"
-            for index, line in enumerate(lines[:2]):
-                label(32, 536 + 30 * index, line, body, "#ffe35b")
-        label(32, 604, "L4 Previous     L5 Next     R4 Select", body)
-        label(32, 640, "R5 Back" if self.presets else "R5 Return to game", body)
+            label(32, 536, self.message, body, "#ffe35b")
+        if len(rows) > 5:
+            label(872, 565, f"{self.index + 1} / {len(rows)}", body, anchor="rt")
+        if self.page == "parameter":
+            label(32, 604, "L4 Decrease     L5 Increase     R4 Done", body)
+        else:
+            label(32, 604, "L4 Previous     L5 Next     R4 Select", body)
+        label(32, 640, "R5 Back" if self.parents else "R5 Return to game", body)
         return frame
+
+
+def profile_toast(size: tuple[int, int], name: str) -> Image.Image:
+    scale = max(1, round(28 * min(size[0] / 1280, size[1] / 800)))
+    font = ImageFont.load_default(size=scale)
+    bounds = font.getbbox(name)
+    width = min(size[0], bounds[2] + scale)
+    frame = Image.new("RGBA", (width, 2 * scale), "#101218")
+    draw = ImageDraw.Draw(frame)
+    draw.rectangle((0, 0, width - 1, frame.height - 1), outline="white", width=2)
+    draw.text((width // 2, scale), name, font=font, fill="white", anchor="mm")
+    return frame

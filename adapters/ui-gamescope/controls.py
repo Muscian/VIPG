@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from visiondeck_core.models import FullscreenMagnifier
+from visiondeck_core.models import FullscreenMagnifier, ScreenRegion
 
 
 # Valve's Deck state report v1 as documented by hid-steam and SDL's Deck driver.
@@ -20,6 +20,8 @@ CHORD_HOLD = 0.25
 class Sample:
     rear: int
     touch: tuple[float, float] | None = None
+    left: tuple[float, float] = (0, 0)
+    right: tuple[float, float] = (0, 0)
 
 
 def decode(report: bytes) -> Sample | None:
@@ -28,7 +30,8 @@ def decode(report: bytes) -> Sample | None:
     buttons, = struct.unpack_from("<Q", report, 8)
     x, y = struct.unpack_from("<hh", report, 20)
     touch = (x / 65536, -y / 65536) if buttons & RIGHT_TOUCH else None
-    return Sample(buttons & REAR, touch)
+    lx, ly, rx, ry = struct.unpack_from("<hhhh", report, 48)
+    return Sample(buttons & REAR, touch, (lx / 32768, -ly / 32768), (rx / 32768, -ry / 32768))
 
 
 class DeckInput:
@@ -121,3 +124,30 @@ class ZoomControls:
             self.view = self.view.centered_at(
                 self.view.x + x - previous[0], self.view.y + y - previous[1],
             )
+
+
+class RegionControls:
+    def __init__(self, region: ScreenRegion) -> None:
+        self.region = region if region != ScreenRegion() else ScreenRegion(
+            x=0.15, y=0.15, width=0.7, height=0.7,
+        )
+
+    def move(self, sample: Sample, elapsed: float) -> None:
+        elapsed = max(0, min(elapsed, 0.05))
+
+        def delta(axis: float) -> float:
+            adjusted = max(0, (abs(axis) - 0.16) / 0.84)
+            return (1 if axis > 0 else -1) * adjusted ** 2 * 0.65 * elapsed
+
+        def corners(origin: float, size: float, start: float, end: float) -> tuple[float, float]:
+            gap = min(0.03, size)
+            lower = max(0, min(origin + size - gap, origin + delta(start)))
+            upper = min(1, max(lower + gap, origin + size + delta(end)))
+            return lower, upper - lower
+
+        if not any(abs(axis) > 0.16 for axis in (*sample.left, *sample.right)):
+            return
+        old = self.region
+        x, width = corners(old.x, old.width, sample.left[0], sample.right[0])
+        y, height = corners(old.y, old.height, sample.left[1], sample.right[1])
+        self.region = ScreenRegion(x=x, y=y, width=width, height=height)

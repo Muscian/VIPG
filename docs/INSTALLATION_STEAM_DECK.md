@@ -39,7 +39,7 @@ Steam Input keeps sending any grip commands assigned by the game while VisionDec
 
 First [enable the Vulkan layer](#enable-visual-filters) for an Xwayland game that accepts a normal mouse pointer. In the game's Steam Input layout, set **Trackpads → Right Trackpad Behavior → As Mouse**. This setting lets VisionDeck divert the trackpad's mouse events while zoomed.
 
-1. Open the VisionDeck panel, select **Turn visual filters on**, and press **R5** to return to the game.
+1. Open the VisionDeck panel, check **Enable visual filters**, and press **R5** to return to the game.
 2. Tap **R4**. On release, the center of the game frame fills the viewport at **1.5×**. Each tap increases zoom by **0.5×** up to **6×**. Tap **R5** to decrease by **0.5×**.
 3. While zoomed, slide a finger on the right trackpad to move the view. Lift and touch down again to start another swipe. Zoom changes keep the current center within the available frame. At **1×**, VisionDeck restores the full frame with your profile filters and returns the trackpad to its Steam Input mouse behavior. The next zoom starts in the center.
 
@@ -50,7 +50,7 @@ Games that hold an exclusive pointer grab may require releasing the mouse from a
 ### Read the screen
 
 1. Start a game and pause on a menu or dialogue with visible text.
-2. Open the VisionDeck panel and choose **Read full screen** or **Read selected region**. VisionDeck closes the panel before taking a capture. To read subtitles continuously, choose **Turn automatic reading on**. The default region covers the lower portion of the screen and the default sample interval is 750 ms.
+2. Open the VisionDeck panel and choose **Read full screen** or **Read selected region**. VisionDeck closes the panel before taking a capture. To read subtitles continuously, check **Read subtitles automatically**. The default region covers the lower portion of the screen and the default sample interval is 750 ms.
 3. To adjust the region, voice language, or speech rate, use the CLI below or open **… → Decky → VisionDeck**. In Decky, use **Screen regions → Subtitles (OCR)** to adjust the rectangle. Decky and the CLI can trigger screen reading without a game launch option.
 
 To read with the panel closed, bind **Keyboard → F8** to a spare button in the game's controller layout. If you use the standalone panel, keep its four grips free of game bindings.
@@ -63,7 +63,7 @@ To use the optional Vulkan layer, close the game and enter the following in **Ga
 "/home/deck/.local/share/visiondeck/launch" %command%
 ```
 
-Start the game again and choose **High contrast** from the VisionDeck panel's **Choose a visual preset** menu, or **Visual filters → Apply preset** in Decky. Other presets include **Subtitle magnifier**, **Edge enhancement**, and **Color vision correction**.
+Start the game again and open **Regional filters → Add filter** in the VisionDeck panel. Adding your first filter enables visual filters. Use the master checkbox to temporarily turn them off.
 
 Keep any existing launch arguments and use `%command%` once. Existing launch options with `--panel` also work. The launcher selects the VisionDeck configuration and disables the system vkBasalt layer for that process. Filters require a Vulkan renderer. Proton can use DXVK for Direct3D 9–11 or VKD3D-Proton for Direct3D 12.
 
@@ -71,7 +71,12 @@ Keep any existing launch arguments and use `%command%` once. Existing launch opt
 
 ### Adjust your game profile
 
-Check that the panel shows **Profile steam-…** for the active title. Changes are saved to the profile shown in the panel. In Decky, open **Screen regions** and select **Dynamic zone 1** to change the first local filter. Move a full-width region by reducing its width first. Percentages are relative to the upper-left corner. The subtitle magnifier has independent source and destination rectangles that you can also adjust from the CLI. Full-screen zoom and pan reset when the game loses focus.
+1. Open **Regional filters** and choose an existing entry or **Add filter**. You can use the same filter in several regions. VisionDeck applies overlapping entries in list order.
+2. Open **Filter parameters**. **R4** opens a value, **L4/L5** change it, and **R4** confirms the value. Use **R5** to cancel a value change. **Gamma and contrast** protects the luminance interval between **Preserve from** and **Preserve through**. **Bright background contrast** is an experimental filter for bright panels and dark text.
+3. For the whole screen, check **Full-screen region** and choose **Save filter**. For a custom region, choose **Select rectangle in game**. Move the top-left corner with the left stick and the bottom-right corner with the right stick. **R4** saves the filter and **R5** returns to its settings. Pausing the game first can keep the target still while Steam Input continues to handle the sticks.
+4. In **Saved profiles and carousel**, choose **Save current visual profile** to keep a copy. Select a saved entry to **Load as game default** or check **Include in this game's carousel**. Tap **L4** or **L5** with the panel closed to switch profiles. The next time the game gains focus, it starts with its default. Use Decky or the CLI to give a new saved profile a custom name.
+
+In Decky, **Screen regions** still lets you adjust the reader rectangle and the first legacy dynamic zone. The subtitle magnifier has independent source and destination rectangles that you can also adjust from the CLI.
 
 ![A subtitle region at the bottom of the screen and a bordered magnified copy above it](regions.svg)
 
@@ -86,11 +91,11 @@ VD="$HOME/.local/share/visiondeck/venv/bin/visiondeck"
 "$VD" read --full
 "$VD" speak 'Voice test'
 "$VD" cancel
-"$VD" preset magnifier
+"$VD" save-profile 'Dark menus'
 "$VD" patch '{"visual":{"magnifier":{"source":{"x":0.1,"y":0.72,"width":0.8,"height":0.2},"zoom":2.25}}}'
 ```
 
-To configure a game outside a session, select it with `"$VD" context steam-123` or `"$VD" context exe-retroarch`. Make your changes, then return to automatic selection with `"$VD" context auto`. The profile file appears after the first change. If zones overlap, the first zone in the list takes priority. Edge intensity ranges from 0 to 1, and the available kernels are `sobel` and `laplacian`.
+To configure a game outside a session, select it with `"$VD" context steam-123` or `"$VD" context exe-retroarch`. Make your changes, then return to automatic selection with `"$VD" context auto`. Use `load-profile`, `include-profile`, or `exclude-profile` with a saved profile ID from `state`.
 
 ## EmuDeck and RetroArch
 
@@ -123,7 +128,7 @@ Add `--appendconfig "/home/deck/.config/visiondeck/retroarch.cfg"` to your exist
 | Wayland Desktop Mode returns no image | grim requires a compositor that exposes screencopy. X11 sessions use XCB. From the intended session, run `systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XAUTHORITY` and restart the service. |
 | F8 does nothing | Check the game's controller layout and the `input` field in the health output. On Xwayland, VisionDeck listens on the available Steam and game displays. If Wayland reserves the key, use the panel button. |
 | The profile shows `global` | Check `xprop -root GAMESCOPE_FOCUSED_APP_GFX` on the main Gaming Mode display. You can also select the AppID explicitly from the CLI. |
-| Filters are missing | Verify the renderer uses Vulkan, apply a preset, and restart the game after adding the launch option. The layer reads subsequent changes during play. |
+| Filters are missing | Verify the renderer uses Vulkan, check **Enable visual filters**, and restart the game after adding the launch option or updating VisionDeck. The layer reads subsequent changes during play. |
 | OCR is slow or confuses text with the background | Tighten the region around the text and increase the interval. The first read loads the models. Stylized letters, outlines, and animated text can affect accuracy. |
 | The voice is silent | Run `visiondeck speak 'Voice test'`, check `tts_error` in the health output, and verify your audio output device. A missing voice falls back to `espeak-ng`. Playback uses `pw-play` or `aplay`. |
 | Port 17865 is in use | Identify the process with `ss -ltnp`. Free the port or close the second instance before restarting the service. |

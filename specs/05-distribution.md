@@ -27,5 +27,5 @@ The generated store tree puts the required files at the root for the Decky build
 | Standalone panel in Gaming Mode | After installing, launch two games with empty launch options, open VisionDeck with the four grips, and verify the profile follows focus. Repeat after returning from Desktop Mode. |
 | Disconnect and reconnect the network | Show the error and log path. Once reconnected, retry setup and verify profiles are intact. |
 | Update an earlier installation | Show **Update**, fetch the currently active build in the launcher's channel, and keep profiles and launcher paths. Record the new revision after the service and standalone panel start. Place the matching Decky ZIP in Downloads. Reopening **Update** with the same healthy revision does not reinstall it. |
-| Vulkan game | Add the optional Vulkan launch option, restart the game, and verify a preset applies. With the right trackpad set to **As Mouse**, check zoom, pan, and pointer recovery. |
+| Vulkan game | Add the optional Vulkan launch option, restart the game, and verify a regional filter applies. Check rectangle selection and the per-game carousel. With the right trackpad set to **As Mouse**, check zoom, pan, and pointer recovery. |
 | Decky review | Test on SteamOS Preview because the package includes dynamically linked native libraries. Record maintainer tests on Stable and Beta as well. |

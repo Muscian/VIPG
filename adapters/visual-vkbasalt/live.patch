@@ -1,16 +1,26 @@
 diff --git a/src/basalt.cpp b/src/basalt.cpp
-index 8061050..230c3cb 100644
+index 8061050..c517346 100644
 --- a/src/basalt.cpp
 +++ b/src/basalt.cpp
-@@ -39,7 +39,7 @@
+@@ -38,8 +38,9 @@
+ #include "effect_lut.hpp"
  #include "effect_reshade.hpp"
  #include "effect_transfer.hpp"
++#include "live_uniform.hpp"
 
 -#define VKBASALT_NAME "VK_LAYER_VKBASALT_post_processing"
 +#define VKBASALT_NAME "VK_LAYER_VISIONDECK_post_processing"
 
  #if defined(__GNUC__) && __GNUC__ >= 4
  #define VK_BASALT_EXPORT __attribute__((visibility("default")))
+@@ -543,6 +544,7 @@ namespace vkBasalt
+     VKAPI_ATTR VkResult VKAPI_CALL vkBasalt_QueuePresentKHR(VkQueue queue, const VkPresentInfoKHR* pPresentInfo)
+     {
+         scoped_lock l(globalLock);
++        VisionDeckUniform::refresh();
+
+         static uint32_t keySymbol = convertToKeySym(pConfig->getOption<std::string>("toggleKey", "Home"));
+
 diff --git a/src/reshade_uniforms.cpp b/src/reshade_uniforms.cpp
 index b66670d..423e464 100644
 --- a/src/reshade_uniforms.cpp

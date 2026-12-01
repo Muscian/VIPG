@@ -5,13 +5,13 @@ import io
 import logging
 import os
 import signal
-from typing import Awaitable, Callable
+from typing import Annotated, Awaitable, Callable, Literal
 
 from aiohttp import WSMsgType, web
 from PIL import Image
 from pydantic import Field
-from visiondeck_core import ProfileStore
-from visiondeck_core.models import FullscreenMagnifier, Model
+from visiondeck_core import ProfileStore, ScreenRegion
+from visiondeck_core.models import FullscreenMagnifier, Model, ProfileName, SavedProfileId
 
 from .paths import config_dir, data_dir, socket_path
 from .runtime import ContextChanged, Runtime
@@ -25,10 +25,32 @@ class Select(Model):
 
 class Patch(Select):
     patch: dict
+    revision: Annotated[int, Field(ge=0)] | None = None
 
 
 class Preset(Select):
     name: str
+
+
+class SaveProfile(Select):
+    name: ProfileName | None = None
+
+
+class SavedProfile(Select):
+    id: SavedProfileId
+
+
+class CarouselMember(SavedProfile):
+    included: bool
+
+
+class Cycle(Select):
+    direction: Literal[-1, 1]
+
+
+class RegionPreview(Select):
+    revision: Annotated[int, Field(ge=0)]
+    region: ScreenRegion
 
 
 class Read(Model):
@@ -83,10 +105,22 @@ def applications(rt: Runtime) -> tuple[web.Application, web.Application]:
             result = await rt.select(Select.model_validate(data).key)
         elif name == "profile" and req.method == "PATCH":
             patch = Patch.model_validate(data)
-            result = await rt.patch(patch.key, patch.patch)
+            result = await rt.patch(patch.key, patch.patch, patch.revision)
         elif name == "preset" and req.method == "POST":
             preset = Preset.model_validate(data)
             result = await rt.preset(preset.key, preset.name)
+        elif name == "save-profile":
+            save = SaveProfile.model_validate(data)
+            result = await rt.save_profile(save.key, save.name)
+        elif name == "load-profile":
+            load = SavedProfile.model_validate(data)
+            result = await rt.load_profile(load.key, load.id)
+        elif name == "carousel":
+            entry = CarouselMember.model_validate(data)
+            result = await rt.edit_carousel(entry.key, entry.id, entry.included)
+        elif name == "cycle-profile":
+            cycle = Cycle.model_validate(data)
+            result = await rt.cycle(cycle.key, cycle.direction)
         elif name == "read" and req.method == "POST":
             result = await rt.read(full=Read.model_validate(data).full)
         elif name == "speak" and req.method == "POST":
@@ -159,6 +193,30 @@ def applications(rt: Runtime) -> tuple[web.Application, web.Application]:
             await ws.close()
         return ws
 
+    async def region_preview(req: web.Request) -> web.WebSocketResponse:
+        ws = web.WebSocketResponse(max_msg_size=4096)
+        await ws.prepare(req)
+        peers.add(ws)
+        try:
+            while (msg := await ws.receive(timeout=3)).type == WSMsgType.TEXT:
+                try:
+                    preview = RegionPreview.model_validate_json(msg.data)
+                    await rt.select_region(ws, preview.key, preview.revision, preview.region)
+                except (ContextChanged, ValueError, OSError) as exc:
+                    await ws.send_json({"error": str(exc)})
+                    break
+                await ws.send_json({"preview": True})
+        except (TimeoutError, ConnectionError):
+            pass
+        finally:
+            peers.discard(ws)
+            try:
+                await rt.release_selection(ws)
+            except OSError as exc:
+                rt.last_error = str(exc)
+            await ws.close()
+        return ws
+
     async def retroarch(req: web.Request) -> web.Response:
         if req.headers.get("Origin"):
             raise web.HTTPForbidden()
@@ -180,8 +238,9 @@ def applications(rt: Runtime) -> tuple[web.Application, web.Application]:
     api.router.add_get("/v1/health", health)
     api.router.add_get("/v1/events", events)
     api.router.add_get("/v1/magnifier", magnifier)
+    api.router.add_get("/v1/region-preview", region_preview)
     for method, pattern in [
-        ("POST", "preset|read|speak|cancel"),
+        ("POST", "preset|save-profile|load-profile|carousel|cycle-profile|read|speak|cancel"),
         ("PATCH", "profile"),
         ("PUT", "context"),
     ]:

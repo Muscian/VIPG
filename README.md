@@ -2,7 +2,7 @@
 
 VisionDeck is an open-source alpha for playing games with low vision on Steam Deck. I'm a developer and a player with a visual impairment. I started VisionDeck because I wanted a simple way to get back to my favorite games. I want to share what helps me with anyone who might need it too.
 
-VisionDeck can magnify part of the screen, boost contrast, enhance edges, and read on-screen text aloud. After you download the models, text recognition and speech run on the Deck.
+VisionDeck can magnify part of the screen, boost contrast, enhance edges, and read on-screen text aloud. You can apply filters to separate regions and switch between saved profiles during play. After you download the models, text recognition and speech run on the Deck.
 
 — Lucas Musciano
 
@@ -34,12 +34,13 @@ The [installation guide](docs/INSTALLATION_STEAM_DECK.md) covers controller navi
                          + Gamescope, Steam Input and X11 context
 ```
 
-The panel adjusts filters during play. The bundled vkBasalt extension reads uniforms shared by the three shaders. The reader compares pixels in the selected region before comparing recognized text. Each game stores overrides to the global profile.
+The panel adjusts filters during play. The bundled vkBasalt extension reads uniforms shared by the three shaders. The reader compares pixels in the selected region before comparing recognized text. Each game stores overrides to the global profile and its own carousel membership.
 
 | Component | Reference |
 |---|---|
 | Architecture, contracts, and acceptance | [Architecture](specs/01-architecture.md) · [IPC](specs/02-ipc-protocol.md) · [Accessibility](specs/03-accessibility-features.md) · [SteamOS](specs/04-steamos-constraints.md) |
 | Models and profiles | [Profile schema](specs/profile.schema.json) · [Override schema](specs/profile-override.schema.json) |
+| Regional filters and per-game carousel | [Design and acceptance](specs/06-regional-profiles.md) |
 | Adapters and builds | [Extension guide](docs/EXTENDING_FRAMEWORKS.md) |
 | Completed tests and pending hardware checks | [Verification](docs/INSTALLATION_STEAM_DECK.md#verification) |
 

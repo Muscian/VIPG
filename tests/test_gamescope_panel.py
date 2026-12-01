@@ -10,10 +10,12 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from PIL import Image
 from vd_gamescope import PanelSession, monitor
-from vd_gamescope.controls import L4, L5, R4, R5, REAR, RIGHT_TOUCH, RearButtons, Sample, ZoomControls, decode
+from vd_gamescope.controls import (
+    L4, L5, R4, R5, REAR, RIGHT_TOUCH, RearButtons, RegionControls, Sample, ZoomControls, decode,
+)
 from vd_gamescope.gamescope import GamePointer, Gamescope
 from vd_gamescope.menu import Menu
-from visiondeck_core.models import FullscreenMagnifier
+from visiondeck_core.models import FullscreenMagnifier, ScreenRegion, VisualFilterConfig
 from Xlib import X, Xatom, display, error
 from Xlib.ext import xtest
 
@@ -23,9 +25,11 @@ def test_deck_report_decodes_rear_buttons_and_right_touch():
     report[:4] = b"\x01\x00\x09\x38"
     struct.pack_into("<Q", report, 8, L4 | R5 | RIGHT_TOUCH | (1 << 7))
     struct.pack_into("<hh", report, 20, 16384, -8192)
+    struct.pack_into("<hhhh", report, 48, -8192, 16384, 8192, -16384)
     sample = decode(report)
     assert sample.rear == L4 | R5
     assert sample.touch == (0.25, 0.125)
+    assert sample.left == (-0.25, -0.5) and sample.right == (0.25, 0.5)
     struct.pack_into("<Q", report, 8, R4 | L5)
     sample = decode(report)
     assert sample.rear == R4 | L5
@@ -49,7 +53,9 @@ def test_four_button_hold_takes_priority_over_both_right_grips():
     ]
 
 
-@pytest.mark.parametrize(("button", "action"), [(R4, "increase"), (R5, "decrease")])
+@pytest.mark.parametrize(("button", "action"), [
+    (R4, "increase"), (R5, "decrease"), (L4, "previous"), (L5, "next"),
+])
 def test_single_press_waits_for_release_and_never_repeats(button, action):
     rear = RearButtons()
     assert rear.update(button, 0) is None  # Held while gaining focus.
@@ -95,6 +101,7 @@ def panel():
     panel = PanelSession(Mock(), AsyncMock())
     panel.focus = (42, ":5")
     panel.gamescope.zoom_available.return_value = True
+    panel.gamescope.filters_available.return_value = True
     panel.pointer = Mock()
     panel.client.request = AsyncMock(return_value={
         "auto": True, "key": "steam-42", "profile": {"visual": {"enabled": True}},
@@ -221,12 +228,74 @@ async def test_panel_service_waits_for_gaming_mode_and_reconnects(monkeypatch):
 async def test_panel_uses_the_active_game_profile_and_releases_zoom_when_disabled(panel):
     await panel.change_zoom(1)
     await panel.action("panel")
+    panel.client.request.return_value = {
+        "key": "steam-42", "profile": {"visual": {"enabled": False}},
+    }
     await panel.action("increase")
     panel.client.request.assert_awaited_with("PATCH", "/v1/profile", {
-        "key": "steam-42", "patch": {"visual": {"enabled": False}},
+        "key": "steam-42", "patch": {"visual": {"enabled": False}}, "revision": 0,
     })
     assert panel.zoom.view.zoom == 1
     panel.pointer.release.assert_called_once()
+
+
+def test_sticks_move_only_their_own_corner_and_keep_the_rectangle_contained():
+    view = RegionControls(ScreenRegion())
+    original = view.region
+    view.move(Sample(0, left=(0.1, -0.1)), 0.05)
+    assert view.region == original
+    for _ in range(60):
+        view.move(Sample(0, left=(1, 1)), 0.05)
+    assert view.region.x + view.region.width == pytest.approx(original.x + original.width)
+    assert view.region.y + view.region.height == pytest.approx(original.y + original.height)
+    assert view.region.width == pytest.approx(0.03)
+    lower = view.region.x, view.region.y
+    for _ in range(60):
+        view.move(Sample(0, right=(1, 1)), 0.05)
+    assert (view.region.x, view.region.y) == pytest.approx(lower)
+    assert view.region.x + view.region.width == view.region.y + view.region.height == 1
+
+
+async def test_region_editor_cancels_without_saving_and_accepts_both_corners(panel):
+    visual = VisualFilterConfig().model_dump()
+    state = {"auto": True, "key": "steam-42", "profile": {"visual": visual},
+             "default_visual": visual, "visual_revision": 4}
+    panel.client.request.return_value = state
+    panel.region_link = AsyncMock()
+    await panel.action("panel")
+    await panel.action("next")
+    await panel.action("increase")  # Regional filters
+    await panel.action("increase")  # Add filter
+    await panel.action("increase")  # Gamma and contrast
+    panel.menu.index = 3
+    await panel.action("increase")  # Select rectangle in game
+    panel.region_link.apply.assert_awaited_once()
+    await panel.action("decrease")
+    assert panel.region is None and panel.menu.draft.region == ScreenRegion()
+    assert all(call.args[0] == "GET" for call in panel.client.request.await_args_list)
+
+    await panel.action("increase")
+    panel.region.move(Sample(0, left=(0.8, -0.8), right=(0.9, 0.9)), 0.05)
+    selected = panel.region.region
+    await panel.action("increase")
+    method, route, data = panel.client.request.await_args.args
+    assert (method, route, data["revision"]) == ("PATCH", "/v1/profile", 4)
+    assert data["patch"]["visual"]["filters"][0]["region"] == selected.model_dump()
+    assert panel.region is None and panel.menu.page == "filters"
+
+
+async def test_left_grips_cycle_while_the_panel_is_closed_and_zoomed(panel):
+    await panel.change_zoom(1)
+    panel.client.request.return_value = {
+        "key": "steam-42", "profile": {"visual": {"enabled": False}},
+        "library": [{"id": "demo", "name": "Dark menus"}], "active_saved": "demo", "carousel": ["demo"],
+    }
+    await panel.action("next")
+    panel.client.request.assert_awaited_with("POST", "/v1/cycle-profile", {"key": "steam-42", "direction": 1})
+    await panel.action("previous")
+    panel.client.request.assert_awaited_with("POST", "/v1/cycle-profile", {"key": "steam-42", "direction": -1})
+    assert not panel.visible and panel.zoom.view.zoom == 1.5 and panel.toast_until
+    panel.pointer.release.assert_not_called()
 
 
 @pytest.fixture
@@ -276,6 +345,7 @@ def test_x11_overlay_and_real_pointer_event_recovery(xvfb, monkeypatch, tmp_path
         layer.write_bytes(b"A file mapping stands in for the Vulkan layer.")
         with layer.open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ):
             assert gamescope.zoom_available(xvfb)
+            assert gamescope.filters_available()
 
         def motion(x: int) -> list[int]:
             xtest.fake_input(game, X.MotionNotify, x=x, y=10)

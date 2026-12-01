@@ -3,7 +3,8 @@ from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
-from visiondeck_core import EventBus, ProfileStore, ScreenRegion
+from visiondeck_core import EventBus, ProfileStore, ScreenRegion, VisualFilterConfig
+from visiondeck_core.models import MAX_FILTERS
 from visiondeck_core.reader import Deduplicator
 
 
@@ -75,3 +76,30 @@ def test_event_bus_keeps_latest() -> None:
     assert q.get_nowait() == {"n": 2}
     bus.unsubscribe(q)
     assert not bus.clients
+
+
+@pytest.mark.parametrize("filters", [
+    [{"kind": "tone", "preserve_low": 0.7, "preserve_high": 0.6}],
+    [{"kind": "edge", "radius": 1.5}],
+    [{"kind": "glare", "softness": 0}],
+    [{"kind": "edge", "region": {"x": 0.9, "width": 0.2}}],
+    [{"kind": "edge"}] * (MAX_FILTERS + 1),
+])
+def test_invalid_filter_settings_are_rejected(filters):
+    with pytest.raises(ValidationError):
+        VisualFilterConfig(filters=filters)
+
+
+def test_overlapping_repeated_filters_keep_order_and_override_as_a_list(tmp_path):
+    store = ProfileStore(tmp_path)
+    store.update("global", {"visual": {"contrast": 1.4, "filters": [{"kind": "glare"}]}})
+    filters = [
+        {"kind": "tone"},
+        {"kind": "edge", "region": {"x": 0.2, "width": 0.3}},
+        {"kind": "edge", "kernel": "laplacian", "region": {"x": 0.75, "width": 0.25}},
+    ]
+    saved = store.update("steam-42", {"visual": {"filters": filters}})
+    assert saved.visual.contrast == 1.4
+    assert [entry.kind for entry in saved.visual.filters] == ["tone", "edge", "edge"]
+    assert ProfileStore(tmp_path).get("steam-42") == saved
+    assert store.update("steam-42", {"visual": {"filters": []}}).visual.filters == []

@@ -1,11 +1,12 @@
 import { callable, definePlugin } from "@decky/api";
 import {
   ButtonItem,
+  DialogCheckbox,
   DropdownItem,
   PanelSection,
   PanelSectionRow,
   SliderField,
-  ToggleField,
+  TextField,
 } from "@decky/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -16,15 +17,20 @@ type Zone = {
   saturation: number;
   invert: boolean;
 };
+type Visual = {
+  enabled: boolean;
+  zones: Zone[];
+  color: string;
+  magnifier: { enabled: boolean; zoom: number };
+};
 type State = {
   key: string;
+  default_visual?: Visual;
+  library?: { id: string; name: string }[];
+  carousel?: string[];
+  active_saved?: string | null;
   profile: {
-    visual: {
-      enabled: boolean;
-      zones: Zone[];
-      color: string;
-      magnifier: { enabled: boolean; zoom: number };
-    };
+    visual: Visual;
     reader: { continuous: boolean; rate: number; language: string; roi: Rect };
   };
 };
@@ -43,12 +49,6 @@ type SetupStatus = {
 const setupStatus = callable<[], SetupStatus>("setup_status");
 const installRuntime = callable<[], void>("install_runtime");
 
-const presets: Record<string, string> = {
-  contrast: "High contrast",
-  magnifier: "Subtitle magnifier",
-  edges: "Edge enhancement",
-  color: "Color vision correction",
-};
 const options = (labels: Record<string, string>) =>
   Object.entries(labels).map(([data, label]) => ({ data, label }));
 
@@ -104,7 +104,8 @@ function Panel() {
   const [notice, setNotice] = useState("");
   const [reading, setReading] = useState(false);
   const [target, setTarget] = useState("zone");
-  const [preset, setPreset] = useState("");
+  const [profileName, setProfileName] = useState("");
+  const [savedId, setSavedId] = useState("");
   const alive = useRef(true);
   const writes = useRef(Promise.resolve());
   const count = useRef(0);
@@ -145,10 +146,11 @@ function Panel() {
     };
   }, [refresh]);
   useEffect(() => {
-    setPreset("");
+    setSavedId("");
+    setProfileName("");
   }, [state?.key]);
 
-  function save(method: string, path: string, data: Body) {
+  function save(method: string, path: string, data: Body, onSuccess?: () => void) {
     count.current++;
     revision.current++;
     writes.current = writes.current.then(async () => {
@@ -159,6 +161,7 @@ function Panel() {
         else if ("profile" in result) {
           setState(result);
           setNotice("");
+          onSuccess?.();
         }
       } catch (err) {
         if (alive.current) setNotice(String(err));
@@ -244,7 +247,11 @@ function Panel() {
       </div>
     );
   }
-  const { visual, reader } = state.profile;
+  const { reader } = state.profile;
+  const visual = state.default_visual ?? state.profile.visual;
+  const savedOptions = (state.library ?? []).map(({ id, name }) => ({ data: id, label: name }));
+  const selected = savedOptions.find(({ data }) => data === savedId);
+  const active = savedOptions.find(({ data }) => data === state.active_saved);
   const patch = (data: Body) =>
     save("PATCH", "/v1/profile", { key: state.key, patch: data });
   const zone = visual.zones[0] || {
@@ -280,9 +287,10 @@ function Panel() {
           </ButtonItem>
         </PanelSectionRow>
         <PanelSectionRow>
-          <ToggleField
+          <DialogCheckbox
             label="Read subtitles automatically"
             checked={reader.continuous}
+            controlled
             onChange={(continuous) => patch({ reader: { continuous } })}
           />
         </PanelSectionRow>
@@ -330,24 +338,18 @@ function Panel() {
           </PanelSectionRow>
         )}
         <PanelSectionRow>
-          <ToggleField
+          <DialogCheckbox
             label="Enable filters"
             checked={visual.enabled}
+            controlled
             onChange={(enabled) => patch({ visual: { enabled } })}
           />
         </PanelSectionRow>
-        <PanelSectionRow>
-          <DropdownItem
-            label="Apply preset"
-            rgOptions={options(presets)}
-            selectedOption={preset}
-            strDefaultLabel="Select"
-            onChange={(o) => {
-              setPreset(o.data);
-              save("POST", "/v1/preset", { key: state.key, name: o.data });
-            }}
-          />
-        </PanelSectionRow>
+        {state.library && (
+          <PanelSectionRow>
+            <p>Hold L4 + L5 + R4 + R5 in the game to edit regional filters.</p>
+          </PanelSectionRow>
+        )}
         <PanelSectionRow>
           <DropdownItem
             label="Color vision correction"
@@ -362,9 +364,10 @@ function Panel() {
           />
         </PanelSectionRow>
         <PanelSectionRow>
-          <ToggleField
+          <DialogCheckbox
             label="Enable magnifier"
             checked={visual.magnifier.enabled}
+            controlled
             onChange={(enabled) =>
               patch({ visual: { magnifier: { enabled } } })
             }
@@ -383,6 +386,61 @@ function Panel() {
           />
         </PanelSectionRow>
       </PanelSection>
+      {state.library && (
+        <PanelSection title="Saved profiles">
+          <PanelSectionRow><p>Active profile · {active?.label ?? "Game default"}</p></PanelSectionRow>
+          <PanelSectionRow>
+            <TextField
+              label="Profile name"
+              value={profileName}
+              onChange={(event) => setProfileName(event.target.value.slice(0, 48))}
+            />
+          </PanelSectionRow>
+          <PanelSectionRow>
+            <ButtonItem onClick={() => save("POST", "/v1/save-profile", {
+              key: state.key,
+              name: profileName.trim() || null,
+            }, () => setProfileName(""))}>
+              Save current visual profile
+            </ButtonItem>
+          </PanelSectionRow>
+          {!!savedOptions.length && (
+            <PanelSectionRow>
+              <DropdownItem
+                label="Saved profile"
+                rgOptions={savedOptions}
+                selectedOption={savedId}
+                strDefaultLabel="Select"
+                onChange={(o) => setSavedId(o.data)}
+              />
+            </PanelSectionRow>
+          )}
+          {selected && (
+            <>
+              <PanelSectionRow>
+                <DialogCheckbox
+                  label="Include in this game's carousel"
+                  checked={state.carousel?.includes(savedId) ?? false}
+                  controlled
+                  onChange={(included) => save("POST", "/v1/carousel", {
+                    key: state.key,
+                    id: savedId,
+                    included,
+                  })}
+                />
+              </PanelSectionRow>
+              <PanelSectionRow>
+                <ButtonItem onClick={() => save("POST", "/v1/load-profile", {
+                  key: state.key,
+                  id: savedId,
+                })}>
+                  Load as game default
+                </ButtonItem>
+              </PanelSectionRow>
+            </>
+          )}
+        </PanelSection>
+      )}
       <PanelSection title="Screen regions">
         <PanelSectionRow>
           <DropdownItem

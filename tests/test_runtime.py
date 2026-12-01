@@ -150,3 +150,83 @@ async def test_idle_monitor_never_captures(rt: Runtime) -> None:
     await asyncio.sleep(0.03)
     await rt.close()
     rt.capture.capture.assert_not_awaited()
+
+
+async def test_saved_visual_profiles_and_per_game_carousel(rt: Runtime) -> None:
+    api, _ = applications(rt)
+    async with TestClient(TestServer(api)) as client:
+        async def post(path, **data):
+            response = await client.post("/v1/" + path, json={"key": rt.key, **data})
+            assert response.status == 200, await response.text()
+            return await response.json()
+
+        await rt.select("steam-22")
+        await rt.patch(rt.key, {"visual": {"enabled": True, "filters": [{"kind": "tone"}]}})
+        tone = (await post("save-profile", name="Dark hall"))["saved_id"]
+        await rt.patch(rt.key, {"visual": {"enabled": False, "filters": [{"kind": "edge"}]}})
+        edges = (await post("save-profile", name="Edge options"))["saved_id"]
+        await rt.patch(rt.key, {"visual": {"enabled": True, "filters": []}})
+        await post("carousel", id=tone, included=True)
+        await post("carousel", id=edges, included=True)
+        await post("carousel", id=edges, included=True)
+        token = object()
+        zoom = FullscreenMagnifier(zoom=2)
+        await rt.magnify(token, rt.key, zoom)
+
+        state = await post("cycle-profile", direction=-1)
+        assert state["active_saved"] == edges
+        assert state["carousel"] == [tone, edges]
+        assert rt.fullscreen == zoom
+        rt.visual.apply.assert_called_with(rt.profile.visual, fullscreen=zoom)
+        await rt.magnify(token, rt.key, zoom.centered_at(0.6, 0.5))
+        await rt.patch(rt.key, {"reader": {"language": "en"}})
+        assert rt.active_saved == edges
+        assert rt.profiles.get(rt.key).visual.filters == []
+        assert (await post("cycle-profile", direction=1))["active_saved"] is None
+        assert (await post("cycle-profile", direction=1))["active_saved"] == tone
+
+        await rt.select("steam-33")
+        assert rt.state()["carousel"] == []
+        assert rt.state()["active_saved"] is None
+        await post("load-profile", id=tone)
+        await rt.patch(rt.key, {"visual": {"filters": []}})
+        assert rt.library[tone].visual.filters[0].kind == "tone"
+        await rt.select("steam-22")
+        assert rt.state()["active_saved"] is None and rt.profile.reader.language == "en"
+        assert ProfileStore(rt.profiles.root).carousel(rt.key) == [tone, edges]
+        assert ProfileStore(rt.profiles.root).library()[tone].name == "Dark hall"
+
+
+async def test_region_preview_is_leased_and_stale_filter_edits_fail(rt: Runtime) -> None:
+    await rt.select("auto")
+    await rt.patch(rt.key, {"visual": {"enabled": True}})
+    before = rt.profiles.get(rt.key)
+    revision = rt.visual_revision
+    zoom = FullscreenMagnifier(zoom=2)
+    await rt.magnify(object(), rt.key, zoom)
+    api, _ = applications(rt)
+    async with TestClient(TestServer(api)) as client:
+        preview = await client.ws_connect("/v1/region-preview")
+        body = {"key": rt.key, "revision": revision, "region": {"x": 0.2, "width": 0.6}}
+        await preview.send_json(body)
+        assert await preview.receive_json() == {"preview": True}
+        assert rt.visual.apply.call_args.kwargs["selection"].x == 0.2
+        other = await client.ws_connect("/v1/region-preview")
+        await other.send_json(body)
+        assert "Another panel" in (await other.receive_json())["error"]
+        await other.close()
+        assert rt.selection is not None
+        await preview.close()
+        async with asyncio.timeout(1):
+            while rt.selection is not None:
+                await asyncio.sleep(0)
+        rt.visual.apply.assert_called_with(before.visual, fullscreen=zoom)
+        assert rt.profiles.get(rt.key) == before
+
+        patch = {"key": rt.key, "patch": {"visual": {"filters": [{"kind": "glare"}]}}}
+        assert (await client.patch("/v1/profile", json={**patch, "revision": revision})).status == 200
+        assert (await client.patch("/v1/profile", json={**patch, "revision": revision})).status == 409
+        stale = await client.ws_connect("/v1/region-preview")
+        await stale.send_json(body)
+        assert "changed" in (await stale.receive_json())["error"]
+        await stale.close()

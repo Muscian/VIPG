@@ -6,8 +6,9 @@ import tempfile
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
-from .models import AccessibilityProfile
+from .models import AccessibilityProfile, ProfileCarousel, SavedVisualProfile, VisualFilterConfig
 
 
 def merge(base: dict, patch: dict) -> dict:
@@ -82,6 +83,31 @@ class ProfileStore:
             json.dumps(changes, ensure_ascii=False, indent=2).encode(),
         )
         return result
+
+    def library(self) -> dict[str, SavedVisualProfile]:
+        return {
+            path.stem: SavedVisualProfile.model_validate_json(path.read_bytes())
+            for path in sorted((self.root / "library").glob("*.json"))
+            if re.fullmatch(r"[0-9a-f]{32}", path.stem)
+        }
+
+    def save(self, name: str, visual: VisualFilterConfig) -> tuple[str, SavedVisualProfile]:
+        profile = SavedVisualProfile(name=name, visual=visual)
+        identifier = uuid4().hex
+        atomic_write(self.root / "library" / f"{identifier}.json", profile.model_dump_json(indent=2).encode())
+        return identifier, profile
+
+    def carousel(self, key: str) -> list[str]:
+        path = self.root / "carousels" / (valid_key(key) + ".json")
+        try:
+            return ProfileCarousel.model_validate_json(path.read_bytes()).members
+        except FileNotFoundError:
+            return []
+
+    def set_carousel(self, key: str, members: list[str]) -> None:
+        carousel = ProfileCarousel(members=members)
+        path = self.root / "carousels" / (valid_key(key) + ".json")
+        atomic_write(path, carousel.model_dump_json(indent=2).encode())
 
 
 class EventBus:

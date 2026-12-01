@@ -114,11 +114,18 @@ class Gamescope:
             pass
         return False
 
+    def filters_available(self) -> bool:
+        """Use the game display even if Gamescope routes the pointer elsewhere."""
+        target = self.property("GAMESCOPE_FOCUS_DISPLAY")
+        if isinstance(target, bytes):
+            return self.zoom_available(local_display(target.rstrip(b"\0").decode("ascii", errors="replace")))
+        return False
+
     def size(self) -> tuple[int, int]:
         geometry = self.root.get_geometry()
         return geometry.width, geometry.height
 
-    def show(self, frame: Image.Image, size: tuple[int, int]) -> None:
+    def show(self, frame: Image.Image, size: tuple[int, int], *, bottom: bool = False) -> None:
         width, height = size
         if self.window is None:
             self._create_window(width, height)
@@ -132,6 +139,8 @@ class Gamescope:
             # Core PutImage requests have a 64 KiB limit on python-xlib.
             rows = max(1, 65520 // (frame.width * 4))
             x, y = (width - frame.width) // 2, (height - frame.height) // 2
+            if bottom:
+                y = max(0, height - frame.height - 20)
             for start in range(0, frame.height, rows):
                 end = min(start + rows, frame.height)
                 strip = frame.crop((0, start, frame.width, end))

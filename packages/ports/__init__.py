@@ -9,7 +9,8 @@ from visiondeck_core.models import FullscreenMagnifier
 
 class IVisualPipelineAdapter(Protocol):
     def apply(
-        self, config: VisualFilterConfig, *, fullscreen: FullscreenMagnifier | None = None
+        self, config: VisualFilterConfig, *, fullscreen: FullscreenMagnifier | None = None,
+        selection: ScreenRegion | None = None,
     ) -> None: ...
 
 

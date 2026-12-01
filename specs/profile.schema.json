@@ -1,5 +1,118 @@
 {
   "$defs": {
+    "EdgeFilter": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "region": {
+          "$ref": "#/$defs/ScreenRegion"
+        },
+        "kind": {
+          "const": "edge",
+          "default": "edge",
+          "title": "Kind",
+          "type": "string"
+        },
+        "kernel": {
+          "default": "sobel",
+          "enum": [
+            "sobel",
+            "scharr",
+            "laplacian"
+          ],
+          "title": "Kernel",
+          "type": "string"
+        },
+        "strength": {
+          "default": 0.75,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Strength",
+          "type": "number"
+        },
+        "threshold": {
+          "default": 0.08,
+          "exclusiveMaximum": 1,
+          "minimum": 0,
+          "title": "Threshold",
+          "type": "number"
+        },
+        "radius": {
+          "default": 1,
+          "maximum": 4,
+          "minimum": 1,
+          "title": "Radius",
+          "type": "integer"
+        },
+        "dark_edges": {
+          "default": false,
+          "title": "Dark Edges",
+          "type": "boolean"
+        }
+      },
+      "title": "EdgeFilter",
+      "type": "object"
+    },
+    "GlareFilter": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "region": {
+          "$ref": "#/$defs/ScreenRegion"
+        },
+        "kind": {
+          "const": "glare",
+          "default": "glare",
+          "title": "Kind",
+          "type": "string"
+        },
+        "threshold": {
+          "default": 0.72,
+          "maximum": 0.95,
+          "minimum": 0.4,
+          "title": "Threshold",
+          "type": "number"
+        },
+        "softness": {
+          "default": 0.12,
+          "maximum": 0.25,
+          "minimum": 0.01,
+          "title": "Softness",
+          "type": "number"
+        },
+        "radius": {
+          "default": 8,
+          "maximum": 32,
+          "minimum": 2,
+          "title": "Radius",
+          "type": "integer"
+        },
+        "strength": {
+          "default": 1,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Strength",
+          "type": "number"
+        },
+        "peak": {
+          "default": 0.75,
+          "maximum": 1,
+          "minimum": 0.2,
+          "title": "Peak",
+          "type": "number"
+        }
+      },
+      "title": "GlareFilter",
+      "type": "object"
+    },
     "Magnifier": {
       "additionalProperties": false,
       "properties": {
@@ -98,6 +211,69 @@
       "title": "ScreenRegion",
       "type": "object"
     },
+    "ToneFilter": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "region": {
+          "$ref": "#/$defs/ScreenRegion"
+        },
+        "kind": {
+          "const": "tone",
+          "default": "tone",
+          "title": "Kind",
+          "type": "string"
+        },
+        "preserve_low": {
+          "default": 0.25,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Preserve Low",
+          "type": "number"
+        },
+        "preserve_high": {
+          "default": 0.65,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Preserve High",
+          "type": "number"
+        },
+        "shadow_gamma": {
+          "default": 1.4,
+          "maximum": 4,
+          "minimum": 0.25,
+          "title": "Shadow Gamma",
+          "type": "number"
+        },
+        "highlight_gamma": {
+          "default": 1,
+          "maximum": 4,
+          "minimum": 0.25,
+          "title": "Highlight Gamma",
+          "type": "number"
+        },
+        "shadow_contrast": {
+          "default": 1,
+          "maximum": 4,
+          "minimum": 0.25,
+          "title": "Shadow Contrast",
+          "type": "number"
+        },
+        "highlight_contrast": {
+          "default": 1,
+          "maximum": 4,
+          "minimum": 0.25,
+          "title": "Highlight Contrast",
+          "type": "number"
+        }
+      },
+      "title": "ToneFilter",
+      "type": "object"
+    },
     "VisualFilterConfig": {
       "additionalProperties": false,
       "properties": {
@@ -105,6 +281,32 @@
           "default": false,
           "title": "Enabled",
           "type": "boolean"
+        },
+        "filters": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "edge": "#/$defs/EdgeFilter",
+                "glare": "#/$defs/GlareFilter",
+                "tone": "#/$defs/ToneFilter"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/ToneFilter"
+              },
+              {
+                "$ref": "#/$defs/EdgeFilter"
+              },
+              {
+                "$ref": "#/$defs/GlareFilter"
+              }
+            ]
+          },
+          "maxItems": 8,
+          "title": "Filters",
+          "type": "array"
         },
         "contrast": {
           "default": 1,

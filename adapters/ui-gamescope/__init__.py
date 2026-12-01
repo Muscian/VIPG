@@ -8,31 +8,33 @@ import time
 from contextlib import suppress
 
 from aiohttp import ClientError, ClientSession, ClientTimeout, UnixConnector, WSMsgType
-from visiondeck_core.models import FullscreenMagnifier
+from visiondeck_core.models import FullscreenMagnifier, ScreenRegion
 from visiondeck_daemon.cli import Client
 from visiondeck_daemon.paths import socket_path
 
-from .controls import DeckInput, RearButtons, ZoomControls
+from .controls import DeckInput, RearButtons, RegionControls, ZoomControls
 from .gamescope import X_ERRORS, GamePointer, Gamescope
-from .menu import Menu
+from .menu import Menu, profile_toast
 
 log = logging.getLogger("visiondeck-panel")
 IPC_ERRORS = (OSError, ClientError, RuntimeError, ValueError, TimeoutError)
 
 
-class ZoomLink:
+class ViewLink:
+    endpoint: str
+
     def __init__(self, client: ClientSession) -> None:
         self.client = client
         self.socket = None
 
-    async def apply(self, key: str, view: FullscreenMagnifier) -> None:
+    async def send(self, data: dict) -> None:
         async with asyncio.timeout(0.75):
             if self.socket is None:
-                self.socket = await self.client.ws_connect("http://localhost/v1/magnifier")
-            await self.socket.send_json({"key": key, **view.model_dump()})
+                self.socket = await self.client.ws_connect("http://localhost/v1/" + self.endpoint)
+            await self.socket.send_json(data)
             reply = await self.socket.receive()
             if reply.type != WSMsgType.TEXT:
-                raise RuntimeError("The VisionDeck service closed the zoom connection.")
+                raise RuntimeError("The VisionDeck service closed the view connection.")
             result = reply.json()
             if "error" in result:
                 raise RuntimeError(result["error"])
@@ -47,9 +49,24 @@ class ZoomLink:
                 pass  # The service will also clear the lease on timeout/disconnect.
 
 
+class ZoomLink(ViewLink):
+    endpoint = "magnifier"
+
+    async def apply(self, key: str, view: FullscreenMagnifier) -> None:
+        await self.send({"key": key, **view.model_dump()})
+
+
+class RegionLink(ViewLink):
+    endpoint = "region-preview"
+
+    async def apply(self, key: str, revision: int, region: ScreenRegion) -> None:
+        await self.send({"key": key, "revision": revision, "region": region.model_dump()})
+
+
 class PanelSession:
     def __init__(self, gamescope: Gamescope, link: ZoomLink) -> None:
         self.gamescope, self.link = gamescope, link
+        self.region_link = RegionLink(link.client)
         self.pointer = GamePointer()
         self.deck = DeckInput()
         self.rear = RearButtons()
@@ -64,6 +81,10 @@ class PanelSession:
         self.sent_at = 0.0
         self.drawn = None
         self.read_task: asyncio.Task | None = None
+        self.region: RegionControls | None = None
+        self.sent_region: ScreenRegion | None = None
+        self.region_sent_at = 0.0
+        self.toast_until = 0.0
 
     async def refresh(self) -> dict:
         async with asyncio.timeout(1):
@@ -71,12 +92,13 @@ class PanelSession:
         if state["auto"] and state["key"] != f"steam-{self.focus[0]}":
             raise RuntimeError("Waiting for the active game profile. Try again in a moment.")
         self.key = state["key"]
-        self.menu.profile = state["profile"]
+        self.menu.update(state)
         return state
 
     def hide(self) -> None:
         self.visible = False
         self.drawn = None
+        self.toast_until = 0
         self.gamescope.hide()
 
     async def reset_zoom(self) -> None:
@@ -86,6 +108,7 @@ class PanelSession:
         await self.link.close()
 
     async def deactivate(self) -> None:
+        await self.close_region()
         await self.reset_zoom()
         self.deck.close()
         self.rear = RearButtons()
@@ -136,46 +159,150 @@ class PanelSession:
             self.visible = True
             self.menu.message = str(exc) or "Screen reading failed."
 
-    async def select(self) -> None:
-        action = tuple(self.menu.options())[self.menu.index]
-        if action == "presets":
-            self.menu.show_presets(True)
-            return
-        await self.refresh()
-        if action in ("read", "read_full"):
-            if self.read_task is None or self.read_task.done():
-                self.hide()
-                self.read_task = asyncio.create_task(self.read_game(action == "read_full"))
-            return
-        data = {"key": self.key}
+    async def edit(self, name: str, **data) -> dict:
+        method = "PATCH" if name == "profile" else "POST"
         async with asyncio.timeout(1):
-            if self.menu.presets:
-                state = await self.client.request("POST", "/v1/preset", {**data, "name": action})
-                self.menu.show_presets(False)
+            state = await self.client.request(method, "/v1/" + name, {"key": self.key, **data})
+        self.menu.update(state)
+        return state
+
+    async def patch_visual(self, patch: dict, revision: int) -> None:
+        await self.edit("profile", patch={"visual": patch}, revision=revision)
+        if not self.menu.profile["visual"]["enabled"] and self.zoom.view.zoom > 1:
+            await self.reset_zoom()
+
+    async def save_filter(self, *, remove: bool = False) -> None:
+        menu = self.menu
+        entries = list(menu.default_visual.get("filters", []))
+        patch: dict = {"filters": entries}
+        if menu.draft_index is None:
+            if not entries and menu.draft.enabled:
+                patch["enabled"] = True
+            entries.append(menu.draft.model_dump())
+        elif menu.draft_index >= len(entries):
+            raise RuntimeError("Visual settings changed. Reopen the filter editor.")
+        elif remove:
+            entries.pop(menu.draft_index)
+        else:
+            entries[menu.draft_index] = menu.draft.model_dump()
+        await self.patch_visual(patch, menu.draft_revision)
+        menu.finish_filter()
+
+    async def close_region(self) -> None:
+        if self.region is not None:
+            self.region = self.sent_region = None
+            await self.region_link.close()
+        self.drawn = None
+
+    async def publish_region(self) -> None:
+        region = self.region.region
+        await self.region_link.apply(self.key, self.menu.draft_revision, region)
+        self.sent_region, self.region_sent_at = region, time.monotonic()
+
+    async def begin_region(self) -> None:
+        if not self.gamescope.filters_available():
+            raise RuntimeError("Restart the game with the VisionDeck Vulkan layer to select a rectangle.")
+        self.region = RegionControls(self.menu.draft.region)
+        self.zoom.touch = None
+        try:
+            await self.publish_region()
+        except IPC_ERRORS:
+            await self.close_region()
+            raise
+        self.gamescope.hide()
+
+    async def select(self) -> None:
+        menu = self.menu
+        action = tuple(menu.options())[menu.index]
+        if menu.page == "home":
+            if action in ("profiles", "filters"):
+                await self.refresh()
+                menu.push(action)
+            elif action in ("read", "read_full"):
+                if self.read_task is None or self.read_task.done():
+                    self.hide()
+                    self.read_task = asyncio.create_task(self.read_game(action == "read_full"))
+            elif action == "visual":
+                await self.patch_visual({"enabled": not menu.default_visual.get("enabled", False)}, menu.revision)
             else:
-                field = "enabled" if action == "visual" else "continuous"
-                value = not self.menu.profile[action][field]
-                state = await self.client.request("PATCH", "/v1/profile", {
-                    **data, "patch": {action: {field: value}},
-                })
-                if action == "visual" and not value:
-                    await self.reset_zoom()
-        self.menu.profile = state["profile"]
+                value = not menu.profile.get("reader", {}).get("continuous", False)
+                await self.edit("profile", patch={"reader": {"continuous": value}})
+        elif menu.page == "filters":
+            if action == "add":
+                menu.push("types")
+            elif action == "pip":
+                value = not menu.default_visual.get("magnifier", {}).get("enabled", False)
+                await self.patch_visual({"magnifier": {"enabled": value}}, menu.revision)
+            else:
+                index = int(action)
+                menu.open_filter(menu.default_visual["filters"][index]["kind"], index)
+        elif menu.page == "types":
+            menu.open_filter(action)
+        elif menu.page == "edit":
+            if action == "enabled":
+                menu.draft.enabled = not menu.draft.enabled
+            elif action == "parameters":
+                menu.push(action)
+            elif action == "full":
+                menu.draft.region = ScreenRegion()
+            elif action == "rectangle":
+                await self.begin_region()
+            else:
+                await self.save_filter(remove=action == "remove")
+        elif menu.page == "parameters":
+            value = getattr(menu.draft, action)
+            if isinstance(value, bool):
+                setattr(menu.draft, action, not value)
+            else:
+                menu.parameter, menu.original_value = action, value
+                menu.push("parameter")
+        elif menu.page == "parameter":
+            menu.back()
+        elif menu.page == "profiles":
+            if action == "save":
+                state = await self.edit("save-profile")
+                menu.saved_id = state["saved_id"]
+                menu.message = "Visual profile saved"
+            else:
+                menu.saved_id = action
+            menu.push("saved")
+        elif action == "member":
+            await self.edit("carousel", id=menu.saved_id, included=menu.saved_id not in menu.carousel)
+        else:
+            await self.edit("load-profile", id=menu.saved_id)
+            if not menu.profile["visual"]["enabled"] and self.zoom.view.zoom > 1:
+                await self.reset_zoom()
+            menu.message = "Loaded as the game default"
 
     async def action(self, action: str) -> None:
+        if self.region is not None:
+            if action == "increase":
+                self.menu.draft.region = self.region.region
+                try:
+                    await self.save_filter()
+                finally:
+                    await self.close_region()
+            elif action in ("decrease", "panel"):
+                await self.close_region()
+                if action == "panel":
+                    self.hide()
+            return
         if action == "panel":
             if self.visible:
                 self.hide()
                 return
             self.menu = Menu()
+            self.toast_until = 0
             self.visible = True
             self.menu.zoom_available = self.gamescope.zoom_available(self.focus[1])
             await self.refresh()
         elif self.visible:
             self.menu.message = ""
             if action == "decrease":
-                if self.menu.presets:
-                    self.menu.show_presets(False)
+                if self.menu.parents:
+                    if self.menu.page == "parameter":
+                        setattr(self.menu.draft, self.menu.parameter, self.menu.original_value)
+                    self.menu.back()
                 else:
                     self.hide()
             elif action == "increase":
@@ -184,12 +311,26 @@ class PanelSession:
                 self.menu.move(-1 if action == "previous" else 1)
         elif action in ("increase", "decrease"):
             await self.change_zoom(1 if action == "increase" else -1)
+        else:
+            previous = self.menu.active_saved
+            state = await self.edit("cycle-profile", direction=-1 if action == "previous" else 1)
+            if self.menu.active_saved != previous or state.get("carousel"):
+                self.toast_until = time.monotonic() + 1.25
 
     def draw(self) -> None:
-        if not self.visible:
+        if self.region is not None:
             return
         size = self.gamescope.size()
-        view = (size, self.key, self.zoom.view.zoom, self.menu.presets, self.menu.zoom_available,
+        active = self.menu.library.get(self.menu.active_saved, "Game default")
+        if not self.visible:
+            if time.monotonic() < self.toast_until:
+                if self.drawn != (size, active):
+                    self.gamescope.show(profile_toast(size, active), size, bottom=True)
+                    self.drawn = (size, active)
+            elif self.toast_until:
+                self.hide()
+            return
+        view = (size, self.key, active, self.zoom.view.zoom, self.menu.page, self.menu.subtitle(),
                 self.menu.index, self.menu.message, tuple(self.menu.options().values()))
         if view != self.drawn:
             self.gamescope.show(self.menu.render(size, self.key, self.zoom.view.zoom), size)
@@ -220,15 +361,28 @@ class PanelSession:
                     if not self.deck.handles and not warned:
                         log.warning("Cannot read the built-in Steam Deck controller.")
                         warned = True
+                latest = None
+                elapsed = now - last_sample
                 for sample in self.deck.samples():
                     last_sample = now
+                    latest = sample
                     action = self.rear.update(sample.rear, now)
                     if action:
                         try:
                             await self.action(action)
                         except IPC_ERRORS as exc:
                             self.menu.message = str(exc) or "VisionDeck service did not respond."
-                    self.zoom.swipe(sample.touch)
+                    if self.region is None:
+                        self.zoom.swipe(sample.touch)
+                if self.region is not None and latest is not None:
+                    self.region.move(latest, elapsed)
+                    delay = 0.05 if self.sent_region != self.region.region else 0.5
+                    if now - self.region_sent_at >= delay:
+                        try:
+                            await self.publish_region()
+                        except IPC_ERRORS as exc:
+                            await self.close_region()
+                            self.menu.message = str(exc) or "Region selection ended."
                 if not self.deck.handles or now - last_sample > 1:
                     if self.visible or self.zoom.view.zoom > 1 or self.deck.handles:
                         await self.deactivate()
@@ -244,7 +398,7 @@ class PanelSession:
                             await self.reset_zoom()
                             self.visible = True
                             self.menu.message = str(exc) or "VisionDeck service did not respond."
-                if self.visible and (self.drawn is None or now >= next_draw):
+                if (self.visible or self.toast_until) and (self.drawn is None or now >= next_draw):
                     self.draw()
                     next_draw = now + 0.1
                 await asyncio.sleep(0.016 if self.deck.handles else 0.1)

@@ -25,12 +25,6 @@ const definePlugin = (fn) => {
 const call = callable("request");
 const setupStatus = callable("setup_status");
 const installRuntime = callable("install_runtime");
-const presets = {
-    contrast: "High contrast",
-    magnifier: "Subtitle magnifier",
-    edges: "Edge enhancement",
-    color: "Color vision correction",
-};
 const options = (labels) => Object.entries(labels).map(([data, label]) => ({ data, label }));
 function Rectangle({ region, change, }) {
     const labels = {
@@ -58,7 +52,8 @@ function Panel() {
     const [notice, setNotice] = SP_REACT.useState("");
     const [reading, setReading] = SP_REACT.useState(false);
     const [target, setTarget] = SP_REACT.useState("zone");
-    const [preset, setPreset] = SP_REACT.useState("");
+    const [profileName, setProfileName] = SP_REACT.useState("");
+    const [savedId, setSavedId] = SP_REACT.useState("");
     const alive = SP_REACT.useRef(true);
     const writes = SP_REACT.useRef(Promise.resolve());
     const count = SP_REACT.useRef(0);
@@ -108,9 +103,10 @@ function Panel() {
         };
     }, [refresh]);
     SP_REACT.useEffect(() => {
-        setPreset("");
+        setSavedId("");
+        setProfileName("");
     }, [state?.key]);
-    function save(method, path, data) {
+    function save(method, path, data, onSuccess) {
         count.current++;
         revision.current++;
         writes.current = writes.current.then(async () => {
@@ -123,6 +119,7 @@ function Panel() {
                 else if ("profile" in result) {
                     setState(result);
                     setNotice("");
+                    onSuccess?.();
                 }
             }
             catch (err) {
@@ -195,7 +192,11 @@ function Panel() {
                                 ? "Retry setup"
                                 : "Set up VisionDeck" }) }))] }) }));
     }
-    const { visual, reader } = state.profile;
+    const { reader } = state.profile;
+    const visual = state.default_visual ?? state.profile.visual;
+    const savedOptions = (state.library ?? []).map(({ id, name }) => ({ data: id, label: name }));
+    const selected = savedOptions.find(({ data }) => data === savedId);
+    const active = savedOptions.find(({ data }) => data === state.active_saved);
     const patch = (data) => save("PATCH", "/v1/profile", { key: state.key, patch: data });
     const zone = visual.zones[0] || {
         region: reader.roi,
@@ -208,17 +209,24 @@ function Panel() {
             color: "#fff",
             fontSize: "20px",
             lineHeight: 1.4,
-        }, children: [SP_JSX.jsxs(DFL.PanelSection, { title: "Screen reader", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { disabled: testingVoice, onClick: () => void testVoice(), children: "Test voice" }) }), SP_JSX.jsxs("p", { children: ["Profile ", state.key] }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { disabled: reading, onClick: () => void read(false), children: reading ? "Reading…" : "Read region now" }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { disabled: reading, onClick: () => void read(true), children: "Read full screen" }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Read subtitles automatically", checked: reader.continuous, onChange: (continuous) => patch({ reader: { continuous } }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Voice language", rgOptions: options({ es: "Spanish", en: "English" }), selectedOption: reader.language, onChange: (o) => patch({ reader: { language: o.data } }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: "Speech rate", min: 0.5, max: 2, step: 0.1, value: reader.rate, showValue: true, onChange: (rate) => patch({ reader: { rate } }) }) }), notice && SP_JSX.jsx("p", { role: "status", children: notice })] }), SP_JSX.jsxs(DFL.PanelSection, { title: "Visual filters", children: [setup?.launch_options && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { onClick: () => setShowGuide(!showGuide), children: showGuide
+        }, children: [SP_JSX.jsxs(DFL.PanelSection, { title: "Screen reader", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { disabled: testingVoice, onClick: () => void testVoice(), children: "Test voice" }) }), SP_JSX.jsxs("p", { children: ["Profile ", state.key] }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { disabled: reading, onClick: () => void read(false), children: reading ? "Reading…" : "Read region now" }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { disabled: reading, onClick: () => void read(true), children: "Read full screen" }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DialogCheckbox, { label: "Read subtitles automatically", checked: reader.continuous, controlled: true, onChange: (continuous) => patch({ reader: { continuous } }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Voice language", rgOptions: options({ es: "Spanish", en: "English" }), selectedOption: reader.language, onChange: (o) => patch({ reader: { language: o.data } }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: "Speech rate", min: 0.5, max: 2, step: 0.1, value: reader.rate, showValue: true, onChange: (rate) => patch({ reader: { rate } }) }) }), notice && SP_JSX.jsx("p", { role: "status", children: notice })] }), SP_JSX.jsxs(DFL.PanelSection, { title: "Visual filters", children: [setup?.launch_options && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { onClick: () => setShowGuide(!showGuide), children: showGuide
                                 ? "Hide instructions"
-                                : "Enable filters for a game" }) })), showGuide && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsxs("div", { children: [SP_JSX.jsx("p", { children: "Open the game's properties in your Steam library. Under General, add this line to Launch Options." }), SP_JSX.jsx("p", { style: { overflowWrap: "anywhere" }, children: setup?.launch_options })] }) })), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Enable filters", checked: visual.enabled, onChange: (enabled) => patch({ visual: { enabled } }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Apply preset", rgOptions: options(presets), selectedOption: preset, strDefaultLabel: "Select", onChange: (o) => {
-                                setPreset(o.data);
-                                save("POST", "/v1/preset", { key: state.key, name: o.data });
-                            } }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Color vision correction", rgOptions: options({
+                                : "Enable filters for a game" }) })), showGuide && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsxs("div", { children: [SP_JSX.jsx("p", { children: "Open the game's properties in your Steam library. Under General, add this line to Launch Options." }), SP_JSX.jsx("p", { style: { overflowWrap: "anywhere" }, children: setup?.launch_options })] }) })), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DialogCheckbox, { label: "Enable filters", checked: visual.enabled, controlled: true, onChange: (enabled) => patch({ visual: { enabled } }) }) }), state.library && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx("p", { children: "Hold L4 + L5 + R4 + R5 in the game to edit regional filters." }) })), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Color vision correction", rgOptions: options({
                                 none: "Off",
                                 protanopia: "Protanopia",
                                 deuteranopia: "Deuteranopia",
                                 tritanopia: "Tritanopia",
-                            }), selectedOption: visual.color, onChange: (o) => patch({ visual: { color: o.data } }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Enable magnifier", checked: visual.magnifier.enabled, onChange: (enabled) => patch({ visual: { magnifier: { enabled } } }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: "Magnifier zoom", min: 1, max: 6, step: 0.1, value: visual.magnifier.zoom, showValue: true, valueSuffix: "\u00D7", onChange: (zoom) => patch({ visual: { magnifier: { zoom } } }) }) })] }), SP_JSX.jsxs(DFL.PanelSection, { title: "Screen regions", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Edit region", rgOptions: options({
+                            }), selectedOption: visual.color, onChange: (o) => patch({ visual: { color: o.data } }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DialogCheckbox, { label: "Enable magnifier", checked: visual.magnifier.enabled, controlled: true, onChange: (enabled) => patch({ visual: { magnifier: { enabled } } }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: "Magnifier zoom", min: 1, max: 6, step: 0.1, value: visual.magnifier.zoom, showValue: true, valueSuffix: "\u00D7", onChange: (zoom) => patch({ visual: { magnifier: { zoom } } }) }) })] }), state.library && (SP_JSX.jsxs(DFL.PanelSection, { title: "Saved profiles", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsxs("p", { children: ["Active profile \u00B7 ", active?.label ?? "Game default"] }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.TextField, { label: "Profile name", value: profileName, onChange: (event) => setProfileName(event.target.value.slice(0, 48)) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { onClick: () => save("POST", "/v1/save-profile", {
+                                key: state.key,
+                                name: profileName.trim() || null,
+                            }, () => setProfileName("")), children: "Save current visual profile" }) }), !!savedOptions.length && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Saved profile", rgOptions: savedOptions, selectedOption: savedId, strDefaultLabel: "Select", onChange: (o) => setSavedId(o.data) }) })), selected && (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DialogCheckbox, { label: "Include in this game's carousel", checked: state.carousel?.includes(savedId) ?? false, controlled: true, onChange: (included) => save("POST", "/v1/carousel", {
+                                        key: state.key,
+                                        id: savedId,
+                                        included,
+                                    }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { onClick: () => save("POST", "/v1/load-profile", {
+                                        key: state.key,
+                                        id: savedId,
+                                    }), children: "Load as game default" }) })] }))] })), SP_JSX.jsxs(DFL.PanelSection, { title: "Screen regions", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Edit region", rgOptions: options({
                                 zone: "Dynamic zone 1",
                                 reader: "Subtitles (OCR)",
                             }), selectedOption: target, onChange: (o) => setTarget(o.data) }) }), SP_JSX.jsx(Rectangle, { region: target === "reader" ? reader.roi : zone.region, change: (region) => patch(target === "reader"
