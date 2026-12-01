@@ -107,7 +107,10 @@ latest_assets() {
 }
 
 installed_revision() {
-    [[ -f $data/revision && $(cat "$data/revision") == "$1" ]] && timeout 5 "$cli" health
+    [[ -f $data/revision && $(cat "$data/revision") == "$1" ]] &&
+        timeout 5 "$cli" health &&
+        { [[ ! -x $data/venv/bin/visiondeck-panel ]] ||
+            systemctl --user is-active --quiet visiondeck-panel.service; }
 }
 
 apply_runtime() {
@@ -193,9 +196,9 @@ install() {
 }
 
 offer_guide() {
-    local prompt="<h2>$1</h2><p>Open the guide to read game text and enable visual filters.</p>"
+    local prompt="<h2>$1</h2><p>Open the guide for Gaming Mode controls and troubleshooting.</p>"
     if [[ -n $zip_ready ]]; then
-        prompt+="<p>The matching Decky ZIP is ready in <strong>Downloads → VisionDeck</strong>. If you need to install or update the panel, choose this ZIP in Decky’s developer settings.</p>"
+        prompt+="<p>The optional Decky ZIP is ready in <strong>Downloads → VisionDeck</strong>. To install or update the Decky integration, choose this ZIP in Decky’s developer settings.</p>"
         local choice=0
         kdialog --title "$title" --yes-label "Open guide" --no-label "Open ZIP folder" \
             --cancel-label "Close" --yesnocancel "$prompt" || choice=$?
@@ -224,8 +227,12 @@ if install "$1" "$2" >"$log" 2>&1; then
     if [[ $action == Update ]]; then
         result="VisionDeck was updated"
     fi
+    next_step="Open the guide to use this build in Gaming Mode."
+    if [[ -x $data/venv/bin/visiondeck-panel ]]; then
+        next_step="Return to Gaming Mode and start a game. Hold L4 + L5 + R4 + R5 to open VisionDeck."
+    fi
     while kdialog --title "$title" --yes-label "Test voice" --no-label "Done" \
-        --yesno "<h2>$result</h2><p>In Gaming Mode, open VisionDeck from Decky to use the screen reader and filters.</p>"; do
+        --yesno "<h2>$result</h2><p>$next_step</p>"; do
         if ! "$cli" speak "VisionDeck is ready. This is the test voice."; then
             kdialog --title "$title" --error "The voice test failed. Reopen the installer to repair the service."
             break

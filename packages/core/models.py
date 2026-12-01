@@ -54,6 +54,28 @@ class Magnifier(Model):
     zoom: Annotated[float, Field(ge=1, le=6)] = 1.5
 
 
+class FullscreenMagnifier(Model):
+    """A temporary view into the game frame, expressed in normalized coordinates."""
+
+    zoom: Annotated[float, Field(ge=1, le=6)] = 1
+    x: Unit = 0.5
+    y: Unit = 0.5
+
+    def centered_at(self, x: float, y: float) -> Self:
+        half = 0.5 / self.zoom
+        return type(self)(
+            zoom=self.zoom,
+            x=max(half, min(1 - half, x)),
+            y=max(half, min(1 - half, y)),
+        )
+
+    def source(self) -> ScreenRegion:
+        center = self.centered_at(self.x, self.y)
+        size = 1 / self.zoom
+        return ScreenRegion(x=center.x - size / 2, y=center.y - size / 2,
+                            width=size, height=size)
+
+
 class VisualFilterConfig(Model):
     enabled: bool = False
     contrast: Gain = 1

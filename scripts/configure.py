@@ -1,4 +1,4 @@
-"""Materialize independent manifests and the per-user systemd unit."""
+"""Materialize independent manifests and the per-user systemd units."""
 
 import json
 from pathlib import Path
@@ -37,18 +37,17 @@ def main() -> None:
                 {"file_format_version": "1.2.1", "layer": layer}, indent=2
             ).encode(),
         )
-    service = Path(__file__).with_name("visiondeck-daemon.service").read_text()
-    binary = (
-        str(data / "venv/bin/visiondeck-daemon")
-        .replace("\\", "\\\\")
-        .replace('"', '\\"')
-        .replace("%", "%%")
-        .replace("$", "$$")
-    )
-    atomic_write(
-        config / "systemd/user/visiondeck-daemon.service",
-        service.replace("@DAEMON@", binary).encode(),
-    )
+    for executable, placeholder in [("visiondeck-daemon", "@DAEMON@"), ("visiondeck-panel", "@PANEL@")]:
+        unit = executable + ".service"
+        service = Path(__file__).with_name(unit).read_text()
+        binary = (
+            str(data / "venv/bin" / executable)
+            .replace("\\", "\\\\")
+            .replace('"', '\\"')
+            .replace("%", "%%")
+            .replace("$", "$$")
+        )
+        atomic_write(config / "systemd/user" / unit, service.replace(placeholder, binary).encode())
 
 
 if __name__ == "__main__":

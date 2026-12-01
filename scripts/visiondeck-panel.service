@@ -1,0 +1,12 @@
+[Unit]
+Description=VisionDeck panel for Steam Gaming Mode
+After=visiondeck-daemon.service
+PartOf=visiondeck-daemon.service
+
+[Service]
+Type=simple
+ExecStart="@PANEL@"
+EnvironmentFile=-%h/.config/visiondeck/session.env
+Restart=on-failure
+RestartSec=3
+UMask=0077

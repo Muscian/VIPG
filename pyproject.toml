@@ -8,19 +8,20 @@ version = "0.2.0a1"
 description = "Visual accessibility and on-device screen reading for games"
 requires-python = ">=3.11"
 license = {text = "MIT"}
-dependencies = ["aiohttp>=3.10,<4", "pydantic>=2.8,<3", "pillow>=10,<13"]
+dependencies = ["aiohttp>=3.10,<4", "pydantic>=2.8,<3", "pillow>=10.1,<13"]
 
 [project.optional-dependencies]
 deck = ["rapidocr-onnxruntime==1.4.4", "piper-tts>=1.5,<2", "python-xlib>=0.33,<1"]
-test = ["pytest>=8,<10", "pytest-asyncio>=0.24,<2"]
+test = ["pytest>=8,<10", "pytest-asyncio>=0.24,<2", "python-xlib>=0.33,<1"]
 distribution = ["Markdown>=3.7,<4"]
 
 [project.scripts]
 visiondeck-daemon = "visiondeck_daemon.server:main"
 visiondeck = "visiondeck_daemon.cli:main"
+visiondeck-panel = "vd_gamescope:main"
 
 [tool.setuptools]
-packages = ["visiondeck_core","visiondeck_ports","visiondeck_daemon","vd_visual","vd_retroarch","vd_capture","vd_ocr","vd_tts","vd_context"]
+packages = ["visiondeck_core","visiondeck_ports","visiondeck_daemon","vd_visual","vd_retroarch","vd_capture","vd_ocr","vd_tts","vd_context","vd_gamescope"]
 
 [tool.setuptools.package-dir]
 visiondeck_core = "packages/core"
@@ -32,6 +33,7 @@ vd_capture = "adapters/capture-pipewire"
 vd_ocr = "adapters/ocr-rapidocr"
 vd_tts = "adapters/tts-piper"
 vd_context = "adapters/context-steamos"
+vd_gamescope = "adapters/ui-gamescope"
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

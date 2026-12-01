@@ -4,10 +4,13 @@ from typing import Any, Protocol
 
 from PIL import Image
 from visiondeck_core import ScreenReaderConfig, ScreenRegion, VisualFilterConfig
+from visiondeck_core.models import FullscreenMagnifier
 
 
 class IVisualPipelineAdapter(Protocol):
-    def apply(self, config: VisualFilterConfig) -> None: ...
+    def apply(
+        self, config: VisualFilterConfig, *, fullscreen: FullscreenMagnifier | None = None
+    ) -> None: ...
 
 
 class IScreenCaptureAdapter(Protocol):

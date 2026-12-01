@@ -19,11 +19,10 @@ class SteamContext:
         self.next_connect = time.monotonic() + 5
         # Game Mode can send input to a second Xwayland server (game vs Steam).
         primary = os.getenv("DISPLAY") or ":0"
-        candidates = [primary]
-        if Path("/tmp/.X11-unix/X0").exists():
-            candidates.append(":0")
-        if Path("/tmp/.X11-unix/X1").exists():
-            candidates.append(":1")
+        candidates = [primary, *(
+            ":" + path.name[1:] for path in sorted(Path("/tmp/.X11-unix").glob("X*"))
+            if path.name[1:].isdigit()
+        )]
         for name in dict.fromkeys(candidates):
             if name in self.displays:
                 continue

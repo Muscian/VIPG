@@ -16,7 +16,7 @@ import markdown
 ROOT = Path(__file__).resolve().parent.parent
 PANEL = ROOT / "adapters/ui-decky"
 
-# Keep the payload independent of the frontend and the source checkout.
+# The standalone panel ships with the runtime. Decky has its own optional ZIP.
 RUNTIME = [
     "LICENSE",
     "pyproject.toml",
@@ -26,6 +26,7 @@ RUNTIME = [
     "adapters/context-steamos",
     "adapters/ocr-rapidocr",
     "adapters/tts-piper",
+    "adapters/ui-gamescope",
     "adapters/visual-retroarch",
     "adapters/visual-vkbasalt/__init__.py",
     "adapters/visual-vkbasalt/native",
@@ -38,6 +39,7 @@ RUNTIME = [
     "scripts/setup-steamos.sh",
     "scripts/uninstall-steamos.sh",
     "scripts/visiondeck-daemon.service",
+    "scripts/visiondeck-panel.service",
     "docs/THIRD_PARTY.md",
 ]
 

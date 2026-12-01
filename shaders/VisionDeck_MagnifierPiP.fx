@@ -1,7 +1,9 @@
 #include "VisionDeck.fxh"
 VD_PARAM(SourceRect,3); VD_PARAM(DestRect,4);
 float4 Magnify(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
-    if (VDMaster.x<0.5 || VDLayout.y<0.5 || !inside(uv,DestRect)) return tex2D(VDSampler,uv);
+    if (VDMaster.x<0.5) return tex2D(VDSampler,uv);
+    if (VDLayout.w>0.5) return tex2D(VDSampler,SourceRect.xy+uv*SourceRect.zw);
+    if (VDLayout.y<0.5 || !inside(uv,DestRect)) return tex2D(VDSampler,uv);
     float2 localUV=(uv-DestRect.xy)/DestRect.zw;
     float2 distancePx=min(localUV,1.0-localUV)*DestRect.zw*float2(BUFFER_WIDTH,BUFFER_HEIGHT);
     float border=min(distancePx.x,distancePx.y);

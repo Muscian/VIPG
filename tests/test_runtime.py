@@ -8,6 +8,7 @@ import pytest
 from aiohttp.test_utils import TestClient, TestServer
 from PIL import Image
 from visiondeck_core import ProfileStore
+from visiondeck_core.models import FullscreenMagnifier
 from visiondeck_daemon.runtime import Runtime
 from visiondeck_daemon.server import applications
 
@@ -93,6 +94,55 @@ async def test_retroarch_local_image_only(rt: Runtime) -> None:
             "text": "Continue"
         }
         rt.capture.capture.assert_not_awaited()
+
+
+async def test_fullscreen_magnifier_is_temporary_and_owns_its_connection(rt: Runtime) -> None:
+    await rt.select("auto")
+    await rt.patch(rt.key, {"visual": {"enabled": True, "magnifier": {"enabled": True}}})
+    api, _ = applications(rt)
+    saved = rt.profiles.get(rt.key)
+    async with TestClient(TestServer(api)) as c:
+        ws = await c.ws_connect("/v1/magnifier")
+        await ws.send_json({"key": rt.key, "zoom": 2, "x": 0.6, "y": 0.4})
+        assert await ws.receive_json() == {"zoom": 2}
+        rt.visual.apply.assert_called_with(saved.visual, fullscreen=FullscreenMagnifier(
+            zoom=2, x=0.6, y=0.4,
+        ))
+        other = await c.ws_connect("/v1/magnifier")
+        await other.send_json({"key": rt.key, "zoom": 3})
+        assert "another panel" in (await other.receive_json())["error"]
+        await other.close()
+        assert rt.fullscreen.zoom == 2
+        assert rt.profiles.get(rt.key) == saved
+        await ws.send_json({"key": rt.key, "zoom": 1})
+        assert await ws.receive_json() == {"zoom": 1}
+        assert rt.fullscreen is None
+        rt.visual.apply.assert_called_with(saved.visual)
+        await ws.send_json({"key": rt.key, "zoom": 2})
+        assert await ws.receive_json() == {"zoom": 2}
+        await ws.close()
+        async with asyncio.timeout(1):
+            while rt.fullscreen is not None:
+                await asyncio.sleep(0)
+        rt.visual.apply.assert_called_with(saved.visual)
+
+
+async def test_fullscreen_zoom_clears_on_profile_changes(rt: Runtime) -> None:
+    await rt.select("auto")
+    await rt.patch(rt.key, {"visual": {"enabled": True}})
+    token = object()
+    view = FullscreenMagnifier(zoom=2)
+    await rt.magnify(token, rt.key, view)
+    await rt.patch(rt.key, {"visual": {"contrast": 1.4}})
+    rt.visual.apply.assert_called_with(rt.profile.visual, fullscreen=view)
+    await rt.patch(rt.key, {"visual": {"enabled": False}})
+    assert rt.fullscreen is None
+    rt.visual.apply.assert_called_with(rt.profile.visual)
+    await rt.patch(rt.key, {"visual": {"enabled": True}})
+    await rt.magnify(token, rt.key, view)
+    await rt.select("steam-100")
+    assert rt.fullscreen is None
+    rt.visual.apply.assert_called_with(rt.profile.visual)
 
 
 async def test_idle_monitor_never_captures(rt: Runtime) -> None:

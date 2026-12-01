@@ -2,6 +2,7 @@ import struct
 from pathlib import Path
 
 from visiondeck_core import ScreenRegion, VisualFilterConfig
+from visiondeck_core.models import FullscreenMagnifier
 from visiondeck_core.state import atomic_write
 
 
@@ -14,7 +15,9 @@ class VkBasalt:
         self.directory = directory
         self.shaders = shaders.resolve()
 
-    def apply(self, config: VisualFilterConfig) -> None:
+    def apply(
+        self, config: VisualFilterConfig, *, fullscreen: FullscreenMagnifier | None = None
+    ) -> None:
         names = [
             "VisionDeck_SmartContrastAndEdges",
             "VisionDeck_DynamicZones",
@@ -31,6 +34,7 @@ class VkBasalt:
             atomic_write(path, content)
         colors = ["none", "protanopia", "deuteranopia", "tritanopia"]
         magnifier = config.magnifier
+        fullscreen = fullscreen if config.enabled and fullscreen and fullscreen.zoom > 1 else None
         vectors = [
             [config.enabled, config.contrast, config.saturation, config.invert],
             [
@@ -39,8 +43,8 @@ class VkBasalt:
                 colors.index(config.color),
                 config.outside_dim,
             ],
-            [len(config.zones), magnifier.enabled, magnifier.zoom, 0],
-            rect(magnifier.source),
+            [len(config.zones), magnifier.enabled, magnifier.zoom, fullscreen is not None],
+            rect(fullscreen.source() if fullscreen else magnifier.source),
             rect(magnifier.destination),
         ]
         for index in range(3):
@@ -58,4 +62,5 @@ class VkBasalt:
         atomic_write(
             self.directory / "visiondeck.bin",
             struct.pack("<48f", *(v for row in vectors for v in row)),
+            durable=False,  # Rebuilt from the profile on service startup.
         )

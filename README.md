@@ -8,15 +8,17 @@ VisionDeck can magnify part of the screen, boost contrast, enhance edges, and re
 
 ## Install on Steam Deck
 
-- **Desktop Mode.** Download the **Install VisionDeck** launcher and open it from Downloads. Choose **Install**, or **Update** if VisionDeck is already installed. Snapshot follows `main`. Stable releases are promoted manually. [Latest Snapshot](https://github.com/Muscian/VIPG/releases/tag/snapshot) · [GitHub Releases](https://github.com/Muscian/VIPG/releases)
-- **Gaming Mode.** If you have Decky Loader, download the **VisionDeck-Decky** ZIP and install it from Decky's developer settings. Open **… → Decky → VisionDeck** and select **Set up VisionDeck**. The Decky Plugin Store listing is pending. [GitHub Releases](https://github.com/Muscian/VIPG/releases)
+- **Desktop Mode.** Download the **Install VisionDeck** launcher and open it from Downloads. Choose **Install**, or **Update** if VisionDeck is already installed. The installer includes the Gaming Mode panel. Snapshot follows `main`. Stable releases are promoted manually. [Latest Snapshot](https://github.com/Muscian/VIPG/releases/tag/snapshot) · [GitHub Releases](https://github.com/Muscian/VIPG/releases)
+- **Gaming Mode.** Start a game and hold **L4 + L5 + R4 + R5** to open the panel and read game text. The installer starts the panel service automatically. Add the optional Vulkan layer to a game to use visual filters and full-screen zoom. [Gaming Mode controls and optional filters](docs/INSTALLATION_STEAM_DECK.md#use-visiondeck-in-a-game)
+- **Optional Decky integration.** Install the **VisionDeck-Decky** ZIP through Decky's developer settings to access VisionDeck from the Quick Access Menu. [Decky installation steps](docs/INSTALLATION_STEAM_DECK.md#optional-decky-integration)
 
 The [installation guide](docs/INSTALLATION_STEAM_DECK.md) covers controller navigation, enabling filters for a game, and troubleshooting. If you try the alpha, tell us which game you used and where you got stuck. [Issue tracker](https://github.com/Muscian/VIPG/issues)
 
 ## Architecture
 
 ```text
- Decky QAM ── Python bridge ──┐
+ VisionDeck Gamescope panel ─┐
+ Decky QAM ── Python bridge ─┤
  CLI / other interfaces ──────┴── HTTP + WebSocket / Unix socket
  RetroArch AI Service ─────────── HTTP / 127.0.0.1:17865
                                       │
@@ -56,7 +58,7 @@ The distribution guide covers the installer and Decky package. The distribution 
 
 ## Roadmap
 
-- **This alpha** includes manual and automatic subtitle reading, per-game profiles, three shaders adjustable during play, a CLI, a Decky plugin, and RetroArch integration.
+- **This alpha** includes manual and automatic subtitle reading, per-game profiles, three shaders adjustable during play, the Gaming Mode panel, a CLI, optional Decky integration, and RetroArch integration.
 - **Next** is testing native Vulkan, DXVK, VKD3D, and EmuDeck on LCD and OLED Steam Decks and publishing latency and battery measurements.
 - **Future work** includes consent-based Wayland portal capture, a Windows/ReShade adapter, and alternative OCR engines.
 
