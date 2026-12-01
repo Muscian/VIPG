@@ -159,6 +159,33 @@ def applications(rt: Runtime) -> tuple[web.Application, web.Application]:
             await ws.close()
         return ws
 
+    async def panel_speech(req: web.Request) -> web.WebSocketResponse:
+        ws = web.WebSocketResponse(max_msg_size=16384)
+        await ws.prepare(req)
+        peers.add(ws)
+        try:
+            await rt.open_panel(ws)
+            async for msg in ws:
+                if msg.type != WSMsgType.TEXT:
+                    break
+                try:
+                    text = Speak.model_validate_json(msg.data).text
+                    await rt.narrate_panel(ws, text)
+                except (ValueError, RuntimeError, OSError) as exc:
+                    await ws.send_json({"error": str(exc)})
+                else:
+                    await ws.send_json({"status": "queued"})
+        except ConnectionError:
+            pass
+        except (ValueError, RuntimeError, OSError) as exc:
+            if not ws.closed:
+                await ws.send_json({"error": str(exc)})
+        finally:
+            await rt.close_panel(ws)
+            peers.discard(ws)
+            await ws.close()
+        return ws
+
     async def retroarch(req: web.Request) -> web.Response:
         if req.headers.get("Origin"):
             raise web.HTTPForbidden()
@@ -180,6 +207,7 @@ def applications(rt: Runtime) -> tuple[web.Application, web.Application]:
     api.router.add_get("/v1/health", health)
     api.router.add_get("/v1/events", events)
     api.router.add_get("/v1/magnifier", magnifier)
+    api.router.add_get("/v1/panel/speech", panel_speech)
     for method, pattern in [
         ("POST", "preset|read|speak|cancel"),
         ("PATCH", "profile"),

@@ -1,5 +1,7 @@
 """Read the built-in Deck controller without changing its Steam Input mappings."""
 
+import fcntl
+import logging
 import os
 import struct
 from collections.abc import Iterator
@@ -13,13 +15,22 @@ from visiondeck_core.models import FullscreenMagnifier
 L4, L5, R4, R5 = 1 << 41, 1 << 15, 1 << 42, 1 << 16
 REAR = L4 | L5 | R4 | R5
 RIGHT_TOUCH = 1 << 20
+A, B, X = 1 << 7, 1 << 5, 1 << 6
+UP, DOWN = 1 << 8, 1 << 11
+STEAM = 1 << 13
+QUICK_ACCESS = 1 << 50
+NAVIGATION = A | B | X | UP | DOWN | STEAM | QUICK_ACCESS
 CHORD_HOLD = 0.25
+EVIOCGRAB = 0x40044590
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
 class Sample:
     rear: int
     touch: tuple[float, float] | None = None
+    buttons: int = 0
+    left_y: int = 0
 
 
 def decode(report: bytes) -> Sample | None:
@@ -28,7 +39,88 @@ def decode(report: bytes) -> Sample | None:
     buttons, = struct.unpack_from("<Q", report, 8)
     x, y = struct.unpack_from("<hh", report, 20)
     touch = (x / 65536, -y / 65536) if buttons & RIGHT_TOUCH else None
-    return Sample(buttons & REAR, touch)
+    left_y, = struct.unpack_from("<h", report, 50)
+    return Sample(buttons & REAR, touch, buttons & NAVIGATION, left_y)
+
+
+class MenuButtons:
+    def __init__(self) -> None:
+        self.armed = False
+        self.buttons = 0
+        self.direction = 0
+        self.repeat_at = 0.0
+
+    def update(self, sample: Sample, now: float) -> str | None:
+        buttons = sample.buttons
+        # Deck reports use positive values for upward stick motion.
+        direction = int(bool(buttons & DOWN) or sample.left_y < -16000) - int(
+            bool(buttons & UP) or sample.left_y > 16000,
+        )
+        pressed, released = buttons & ~self.buttons, self.buttons & ~buttons
+        self.buttons = buttons
+        if pressed & (STEAM | QUICK_ACCESS):
+            return "close"
+        if not self.armed:
+            self.armed = not (buttons or direction)
+            return None
+        # Commit on release so closing the panel also swallows the closing button's release.
+        for button, action in ((B, "back"), (A, "select"), (X, "repeat")):
+            if released & button:
+                return action
+        if not direction:
+            self.direction = 0
+        elif direction != self.direction or now >= self.repeat_at:
+            self.repeat_at = now + (0.4 if direction != self.direction else 0.15)
+            self.direction = direction
+            return "next" if direction > 0 else "previous"
+        return None
+
+
+def gamepad_nodes() -> set[Path]:
+    nodes = set()
+    for entry in Path("/sys/class/input").glob("event*"):
+        try:
+            words = (entry / "device/capabilities/key").read_text().split()
+            keys = int("".join(word.zfill(16) for word in words), 16)
+        except (OSError, ValueError):
+            continue
+        if keys & (0xFFFFFFFF << 0x120):  # BTN_JOYSTICK through BTN_GAMEPAD
+            nodes.add(Path("/dev/input") / entry.name)
+    return nodes
+
+
+class GamepadGrab:
+    """Hold evdev gamepad events while the panel consumes the Deck's raw HID reports."""
+
+    def __init__(self) -> None:
+        self.handles: dict[Path, int] = {}
+        self.failed: set[Path] = set()
+
+    def refresh(self) -> None:
+        nodes = gamepad_nodes()
+        for node in self.handles.keys() - nodes:
+            os.close(self.handles.pop(node))
+        for node in nodes - self.handles.keys():
+            fd = None
+            try:
+                fd = os.open(node, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
+                fcntl.ioctl(fd, EVIOCGRAB, 1)
+            except OSError as exc:
+                if fd is not None:
+                    os.close(fd)
+                if node not in self.failed:
+                    log.warning("Cannot capture gamepad input on %s: %s", node, exc)
+                self.failed.add(node)
+            else:
+                self.handles[node] = fd
+                self.failed.discard(node)
+
+    def release(self) -> None:
+        # Closing our descriptors also drops the kernel's grab on process exit.
+        for fd in self.handles.values():
+            os.close(fd)
+        self.handles.clear()
+        self.failed.clear()
 
 
 class DeckInput:

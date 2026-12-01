@@ -12,7 +12,7 @@ from visiondeck_core.models import FullscreenMagnifier
 from visiondeck_daemon.cli import Client
 from visiondeck_daemon.paths import socket_path
 
-from .controls import DeckInput, RearButtons, ZoomControls
+from .controls import DeckInput, GamepadGrab, MenuButtons, RearButtons, ZoomControls
 from .gamescope import X_ERRORS, GamePointer, Gamescope
 from .menu import Menu
 
@@ -47,12 +47,61 @@ class ZoomLink:
                 pass  # The service will also clear the lease on timeout/disconnect.
 
 
+class PanelSpeech:
+    def __init__(self, client: ClientSession) -> None:
+        self.client = client
+        self.socket = None
+        self.task: asyncio.Task | None = None
+        self.pending = ""
+
+    def announce(self, text: str) -> None:
+        self.pending = text
+        if self.task is None or self.task.done():
+            self.task = asyncio.create_task(self._send())
+
+    async def _send(self) -> None:
+        while self.pending:
+            text, self.pending = self.pending, ""
+            try:
+                async with asyncio.timeout(0.8):
+                    if self.socket is None:
+                        self.socket = await self.client.ws_connect("http://localhost/v1/panel/speech")
+                    await self.socket.send_json({"text": text})
+                    reply = await self.socket.receive()
+                    if reply.type != WSMsgType.TEXT:
+                        raise RuntimeError("The VisionDeck service closed the panel speech connection.")
+                    result = reply.json()
+                    if "error" in result:
+                        log.warning("Panel speech unavailable: %s", result["error"])
+            except IPC_ERRORS as exc:
+                log.warning("Panel speech unavailable: %s", exc)
+                await self._close_socket()
+
+    async def _close_socket(self) -> None:
+        socket, self.socket = self.socket, None
+        if socket is not None:
+            with suppress(*IPC_ERRORS):
+                async with asyncio.timeout(0.25):
+                    await socket.close()
+
+    async def close(self) -> None:
+        self.pending = ""
+        if self.task is not None:
+            self.task.cancel()
+            await asyncio.gather(self.task, return_exceptions=True)
+            self.task = None
+        await self._close_socket()
+
+
 class PanelSession:
-    def __init__(self, gamescope: Gamescope, link: ZoomLink) -> None:
-        self.gamescope, self.link = gamescope, link
+    def __init__(self, gamescope: Gamescope, link: ZoomLink, narration: PanelSpeech) -> None:
+        self.gamescope, self.link, self.narration = gamescope, link, narration
         self.pointer = GamePointer()
+        self.gamepads = GamepadGrab()
         self.deck = DeckInput()
         self.rear = RearButtons()
+        self.buttons = MenuButtons()
+        self.close_after_grips = False
         self.zoom = ZoomControls()
         self.client = Client()
         self.menu = Menu()
@@ -74,10 +123,31 @@ class PanelSession:
         self.menu.profile = state["profile"]
         return state
 
-    def hide(self) -> None:
+    def announce(self, *, overview: bool = False) -> None:
+        self.narration.announce(self.menu.narration(self.key, self.zoom.view.zoom, overview))
+
+    async def show(self, message: str = "") -> None:
+        self.menu = Menu()
+        self.menu.zoom_available = self.gamescope.zoom_available(self.focus[1])
+        self.menu.message = message
+        self.buttons = MenuButtons()
+        try:
+            await self.refresh()
+        except IPC_ERRORS as exc:
+            self.menu.message = str(exc) or "VisionDeck service did not respond."
+        self.gamepads.refresh()
+        self.visible = True
+        self.announce(overview=True)
+
+    async def hide(self) -> None:
         self.visible = False
         self.drawn = None
-        self.gamescope.hide()
+        self.close_after_grips = False
+        try:
+            self.gamescope.hide()
+        finally:
+            self.gamepads.release()
+            await self.narration.close()
 
     async def reset_zoom(self) -> None:
         self.pointer.release()
@@ -86,15 +156,16 @@ class PanelSession:
         await self.link.close()
 
     async def deactivate(self) -> None:
-        await self.reset_zoom()
-        self.deck.close()
-        self.rear = RearButtons()
-        self.hide()
-        self.menu = Menu()
         if self.read_task is not None:
             self.read_task.cancel()
             await asyncio.gather(self.read_task, return_exceptions=True)
             self.read_task = None
+        try:
+            await self.hide()
+        finally:
+            self.deck.close()
+            self.rear = RearButtons()
+            await self.reset_zoom()
 
     async def change_zoom(self, direction: int) -> None:
         previous = self.zoom.view
@@ -120,8 +191,7 @@ class PanelSession:
             self.zoom.view = view
         except (*IPC_ERRORS, *X_ERRORS) as exc:
             await self.reset_zoom()
-            self.visible = True
-            self.menu.message = str(exc) or "VisionDeck service did not respond."
+            await self.show(str(exc) or "VisionDeck service did not respond.")
 
     async def publish(self, view: FullscreenMagnifier) -> None:
         await self.link.apply(self.zoom_key, view)
@@ -133,8 +203,7 @@ class PanelSession:
             await asyncio.sleep(0.15)
             await self.client.request("POST", "/v1/read", {"full": full})
         except IPC_ERRORS as exc:
-            self.visible = True
-            self.menu.message = str(exc) or "Screen reading failed."
+            await self.show(str(exc) or "Screen reading failed.")
 
     async def select(self) -> None:
         action = tuple(self.menu.options())[self.menu.index]
@@ -144,7 +213,7 @@ class PanelSession:
         await self.refresh()
         if action in ("read", "read_full"):
             if self.read_task is None or self.read_task.done():
-                self.hide()
+                await self.hide()
                 self.read_task = asyncio.create_task(self.read_game(action == "read_full"))
             return
         data = {"key": self.key}
@@ -165,23 +234,28 @@ class PanelSession:
     async def action(self, action: str) -> None:
         if action == "panel":
             if self.visible:
-                self.hide()
-                return
-            self.menu = Menu()
-            self.visible = True
-            self.menu.zoom_available = self.gamescope.zoom_available(self.focus[1])
-            await self.refresh()
+                await self.hide()
+            else:
+                await self.show()
+        elif action == "close":
+            await self.hide()
         elif self.visible:
+            if action == "repeat":
+                self.announce(overview=True)
+                return
             self.menu.message = ""
-            if action == "decrease":
+            presets = self.menu.presets
+            if action in ("decrease", "back"):
                 if self.menu.presets:
                     self.menu.show_presets(False)
                 else:
-                    self.hide()
-            elif action == "increase":
+                    await self.hide()
+            elif action in ("increase", "select"):
                 await self.select()
             else:
                 self.menu.move(-1 if action == "previous" else 1)
+            if self.visible:
+                self.announce(overview=presets != self.menu.presets)
         elif action in ("increase", "decrease"):
             await self.change_zoom(1 if action == "increase" else -1)
 
@@ -196,7 +270,7 @@ class PanelSession:
             self.drawn = view
 
     async def run(self, stop: asyncio.Event) -> None:
-        next_probe = next_draw = last_sample = 0.0
+        next_probe = next_draw = next_grab_scan = last_sample = 0.0
         warned = False
         try:
             self.gamescope.watch_focus()
@@ -206,11 +280,13 @@ class PanelSession:
                 if initial_focus or self.gamescope.focus_changed():
                     initial_focus = False
                     current = self.gamescope.focus()
-                    if current != self.focus:
+                    if current[0] != self.focus[0]:
                         await self.deactivate()
-                        self.focus = current
                         self.key = f"steam-{current[0]}" if current[0] else "global"
                         next_probe = 0
+                    elif current[1] != self.focus[1] and self.zoom.view.zoom > 1:
+                        await self.reset_zoom()
+                    self.focus = current
                 if not self.focus[0]:
                     await asyncio.sleep(0.1)
                     continue
@@ -223,12 +299,22 @@ class PanelSession:
                 for sample in self.deck.samples():
                     last_sample = now
                     action = self.rear.update(sample.rear, now)
+                    if self.visible:
+                        if action == "panel":
+                            self.close_after_grips = True
+                            action = None
+                        if self.close_after_grips and not sample.rear:
+                            action = "close"
+                        else:
+                            action = self.buttons.update(sample, now) or action
                     if action:
                         try:
                             await self.action(action)
                         except IPC_ERRORS as exc:
                             self.menu.message = str(exc) or "VisionDeck service did not respond."
-                    self.zoom.swipe(sample.touch)
+                            if self.visible:
+                                self.announce()
+                    self.zoom.swipe(None if self.visible else sample.touch)
                 if not self.deck.handles or now - last_sample > 1:
                     if self.visible or self.zoom.view.zoom > 1 or self.deck.handles:
                         await self.deactivate()
@@ -242,8 +328,10 @@ class PanelSession:
                             await self.publish(self.zoom.view)
                         except IPC_ERRORS as exc:
                             await self.reset_zoom()
-                            self.visible = True
-                            self.menu.message = str(exc) or "VisionDeck service did not respond."
+                            await self.show(str(exc) or "VisionDeck service did not respond.")
+                if self.visible and now >= next_grab_scan:
+                    self.gamepads.refresh()
+                    next_grab_scan = now + 0.5
                 if self.visible and (self.drawn is None or now >= next_draw):
                     self.draw()
                     next_draw = now + 0.1
@@ -260,7 +348,7 @@ async def monitor(stop: asyncio.Event) -> None:
             if gamescope is not None:
                 log.info("Connected to Steam Gaming Mode.")
                 try:
-                    await PanelSession(gamescope, ZoomLink(client)).run(stop)
+                    await PanelSession(gamescope, ZoomLink(client), PanelSpeech(client)).run(stop)
                 except (OSError, RuntimeError, *X_ERRORS) as exc:
                     log.info("Gaming Mode connection ended: %s", exc)
                 finally:

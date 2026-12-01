@@ -49,6 +49,16 @@ if ! release=$(gh release view "$channel" -R "$repo" --json body,isDraft); then
 fi
 
 active=$(jq -r 'select(.isDraft == false) | .body // ""' <<< "$release")
+if [[ $channel == snapshot ]]; then
+    published=$(sed -nE 's/^Build: `([0-9a-f]{12})`$/\1/p' <<< "$active")
+    if [[ -n $published && $published != "$build" ]]; then
+        relation=$(gh api "repos/$repo/compare/$commit...$published" --jq .status)
+        if [[ $relation == ahead ]]; then
+            echo "Snapshot is already on newer build $published."
+            exit 0
+        fi
+    fi
+fi
 if ! grep -Fxq "Build: \`$build\`" <<< "$active"; then
     cp -- "$packages/Install-VisionDeck.desktop" "$scratch/staged/$launcher"
     cp -- "$packages/VisionDeck-SteamOS.tar.gz" "$scratch/staged/$runtime"
