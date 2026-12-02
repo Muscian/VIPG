@@ -227,6 +227,17 @@ async def test_game_without_vulkan_layer_keeps_its_pointer_and_opens_the_panel(p
     assert not panel.menu.zoom_available
 
 
+async def test_compositor_renderer_allows_zoom_without_a_vulkan_layer(panel):
+    panel.gamescope.zoom_available.return_value = False
+    panel.gamescope.filters_available.return_value = False
+    panel.client.request.return_value["visual_backend"] = "gamescope"
+    await panel.action("increase")
+    panel.pointer.grab.assert_called_once_with(":5")
+    panel.link.apply.assert_awaited_once_with("steam-42", FullscreenMagnifier(zoom=1.5))
+    await panel.action("panel")
+    assert panel.filters_available and panel.menu.zoom_available
+
+
 async def test_panel_follows_two_games_without_launch_options(panel):
     panel.focus = (0, None)
     panel.gamescope.focus.return_value = (0, None)

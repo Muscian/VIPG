@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from vd_compositor import install_shaders
 from vd_visual import VkBasalt
 from visiondeck_core import ProfileStore
 from visiondeck_core.state import atomic_write
@@ -14,6 +15,7 @@ def main() -> None:
     store = ProfileStore(config / "visiondeck/profiles")
     profile = store.get("global")
     VkBasalt(config / "vkBasalt", data / "shaders").apply(profile.visual)
+    install_shaders(data / "shaders", Path.home())
     manifests = data.parent / "vulkan/implicit_layer.d"
     for arch, bits in [("x86_64", "64"), ("i686", "32")]:
         layer = {

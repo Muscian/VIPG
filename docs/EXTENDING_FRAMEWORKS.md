@@ -51,18 +51,20 @@ Implement `apply(config: VisualFilterConfig) -> None`. Coordinates are fractions
 
 On Windows, a ReShade add-on could receive state over a user-owned named pipe and update effect uniforms through the ReShade API. The Windows host must provide capture, process detection, and transport. It can reuse the profiles and Core tests. The vkBasalt adapter shows how to map the full model onto shader inputs.
 
-### vkBasalt uniform layout
+### Shared shader uniform layout
 
-The daemon atomically replaces `visiondeck.bin`. The file holds exactly twelve little-endian IEEE 754 float4 vectors. The layer reads a complete snapshot at most once every 50 ms per thread and copies the requested vector to the vkBasalt uniform. If the file is missing before the first read, the main switch remains off.
+The daemon maps a profile and its temporary view into 37 little-endian float4 vectors. vkBasalt reads them from an atomically replaced `visiondeck.bin` at most once every 50 ms. The Gamescope adapter sends the same vectors by name through the ReShade protocol. The first twelve positions retain compatibility with earlier vkBasalt snapshots. [Automatic Gamescope rendering](../specs/07-gamescope-renderer.md)
 
 | Slot | Contents in x, y, z, w order |
 |---|---|
 | 0 | Main switch, contrast, saturation, inversion |
 | 1 | Edge intensity, kernel (0 Sobel, 1 Laplacian), color correction (0–3), outside dimming |
-| 2 | Zone count, magnifier enabled, zoom, reserved |
+| 2 | Zone count, magnifier enabled, zoom, full-screen zoom flag |
 | 3–4 | Source rectangle and destination rectangle |
 | 5–10 | For each zone, a rectangle followed by contrast, saturation, inversion, and a reserved value |
-| 11 | Reserved |
+| 11 | Selection rectangle |
+| 12 | Enabled regional filter count |
+| 13–36 | Up to eight filters, each with a rectangle and two parameter vectors |
 
 `scripts/build-native.sh` pins vkBasalt to a commit. The extension consists of `live.patch` and `live_uniform.hpp`. The bundled libraries were built with GCC 10 on Debian Bullseye, Vulkan and SPIR-V headers from Bookworm, and a statically linked libstdc++. The capture library links GStreamer 1.x and requests BGRx, BGRA, RGBx, or RGBA buffers. The Python process receives only the pixels in the region of interest.
 

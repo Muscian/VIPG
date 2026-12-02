@@ -18,6 +18,7 @@ from visiondeck_ports import (
     IOCREngineAdapter,
     IScreenCaptureAdapter,
     ITTSEngineAdapter,
+    IVisualEnvironment,
     IVisualPipelineAdapter,
 )
 
@@ -35,6 +36,8 @@ class Runtime:
         ocr: IOCREngineAdapter,
         speech: ITTSEngineAdapter,
         context: IGameContextAdapter,
+        *,
+        visual_environment: IVisualEnvironment | None = None,
     ) -> None:
         self.profiles, self.visual, self.capture, self.ocr = (
             profiles,
@@ -43,6 +46,7 @@ class Runtime:
             ocr,
         )
         self.speech, self.context = speech, context
+        self.visual_environment = visual_environment
         self.key = "global"
         self.auto = True
         self.profile = profiles.get(self.key)
@@ -78,6 +82,7 @@ class Runtime:
             "carousel": self.available_members(),
             "active_saved": self.active_saved,
             "visual_revision": self.visual_revision,
+            "visual_backend": self.visual_environment.backend if self.visual_environment else None,
             "presets": list(PRESETS),
         }
 
@@ -112,6 +117,8 @@ class Runtime:
             "tts_error": getattr(self.speech, "error", ""),
             "input": getattr(self.context, "status", "custom"),
             "visual": type(self.visual).__name__,
+            "visual_backend": self.visual_environment.backend if self.visual_environment else None,
+            "visual_error": self.visual_environment.detail if self.visual_environment else "",
             "last_error": self.last_error,
         }
 
@@ -130,6 +137,8 @@ class Runtime:
             if (target, auto) != (self.key, self.auto):
                 profile = self.profiles.get(target)
                 members = self.profiles.carousel(target)
+                if self.visual_environment:
+                    self.visual_environment.set_context(target)
                 self.visual.apply(profile.visual)
                 self.fullscreen = self.magnifier_owner = None
                 self.selection = self.selection_owner = None
@@ -240,6 +249,8 @@ class Runtime:
     async def select_region(self, owner: object, key: str, revision: int, region: ScreenRegion) -> None:
         async with self.guard:
             self._check_edit(key, revision)
+            if self.visual_environment and self.visual_environment.backend == "unavailable":
+                raise ValueError("The game has no available VisionDeck renderer.")
             if self.selection_owner is not None and self.selection_owner is not owner:
                 raise ContextChanged("Another panel is selecting a filter region.")
             if self.selection != region:
@@ -256,6 +267,8 @@ class Runtime:
         async with self.guard:
             if valid_key(key) != self.key:
                 raise ContextChanged("The active game changed.")
+            if view.zoom > 1 and self.visual_environment and self.visual_environment.backend == "unavailable":
+                raise ValueError("The game has no available VisionDeck renderer.")
             if not self.profile.visual.enabled and self.magnifier_owner is not owner:
                 raise ValueError("Turn on visual filters to use full-screen zoom.")
             if self.magnifier_owner is not None and self.magnifier_owner is not owner:
@@ -378,12 +391,20 @@ class Runtime:
 
     async def _input(self) -> None:
         next_context = 0.0
+        next_visual = 0.0
         reading: asyncio.Task | None = None
         while not self.stop.is_set():
             try:
                 if self.auto and time.monotonic() >= next_context:
                     await self.select(self.context.current(), detected=True)
                     next_context = time.monotonic() + 1
+                if self.visual_environment and time.monotonic() >= next_visual:
+                    async with self.guard:
+                        previous = self.visual_environment.backend
+                        self.visual_environment.refresh()
+                        if self.visual_environment.backend != previous:
+                            self._publish_state()
+                    next_visual = time.monotonic() + 0.5
                 if self.context.hotkey() and (reading is None or reading.done()):
                     reading = asyncio.create_task(self._manual())
             except Exception as exc:
@@ -403,5 +424,7 @@ class Runtime:
         self.wakeup.set()
         await self.cancel()
         await asyncio.gather(*self.tasks)
+        if self.visual_environment:
+            self.visual_environment.close()
         await self.capture.close()
         await self.speech.close()

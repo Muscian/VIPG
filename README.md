@@ -9,7 +9,7 @@ VisionDeck can magnify part of the screen, boost contrast, enhance edges, and re
 ## Install on Steam Deck
 
 - **Desktop Mode.** Download the **Install VisionDeck** launcher and open it from Downloads. Choose **Install**, or **Update** if VisionDeck is already installed. The installer includes the Gaming Mode panel. Snapshot follows `main`. Stable releases are promoted manually. [Latest Snapshot](https://github.com/Muscian/VIPG/releases/tag/snapshot) · [GitHub Releases](https://github.com/Muscian/VIPG/releases)
-- **Gaming Mode.** Start a game and hold **L4 + L5 + R4 + R5** to open the panel and read game text. The installer starts the panel service automatically. Add the optional Vulkan layer to a game to use visual filters and full-screen zoom. [Gaming Mode controls and optional filters](docs/INSTALLATION_STEAM_DECK.md#use-visiondeck-in-a-game)
+- **Gaming Mode.** Start a game and hold **L4 + L5 + R4 + R5** to open the panel. VisionDeck uses the game's loaded Vulkan layer or automatically applies filters through compatible Gamescope sessions, including for OpenGL games. [Gaming Mode controls and filters](docs/INSTALLATION_STEAM_DECK.md#use-visiondeck-in-a-game)
 - **Optional Decky integration.** Install the **VisionDeck-Decky** ZIP through Decky's developer settings to access VisionDeck from the Quick Access Menu. [Decky installation steps](docs/INSTALLATION_STEAM_DECK.md#optional-decky-integration)
 
 The [installation guide](docs/INSTALLATION_STEAM_DECK.md) covers controller navigation, enabling filters for a game, and troubleshooting. If you try the alpha, tell us which game you used and where you got stuck. [Issue tracker](https://github.com/Muscian/VIPG/issues)
@@ -34,13 +34,14 @@ The [installation guide](docs/INSTALLATION_STEAM_DECK.md) covers controller navi
                          + Gamescope, Steam Input and X11 context
 ```
 
-The panel adjusts filters during play. The bundled vkBasalt extension reads uniforms shared by the three shaders. The reader compares pixels in the selected region before comparing recognized text. Each game stores overrides to the global profile and its own carousel membership.
+The panel adjusts filters during play. vkBasalt and Gamescope use the same shader functions and profile parameters. The reader compares pixels in the selected region before comparing recognized text. Each game stores overrides to the global profile and its own carousel membership.
 
 | Component | Reference |
 |---|---|
 | Architecture, contracts, and acceptance | [Architecture](specs/01-architecture.md) · [IPC](specs/02-ipc-protocol.md) · [Accessibility](specs/03-accessibility-features.md) · [SteamOS](specs/04-steamos-constraints.md) |
 | Models and profiles | [Profile schema](specs/profile.schema.json) · [Override schema](specs/profile-override.schema.json) |
 | Regional filters and per-game carousel | [Design and acceptance](specs/06-regional-profiles.md) |
+| Automatic Gamescope rendering | [Design and acceptance](specs/07-gamescope-renderer.md) |
 | Adapters and builds | [Extension guide](docs/EXTENDING_FRAMEWORKS.md) |
 | Completed tests and pending hardware checks | [Verification](docs/INSTALLATION_STEAM_DECK.md#verification) |
 

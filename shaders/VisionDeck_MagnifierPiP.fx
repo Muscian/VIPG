@@ -24,4 +24,6 @@ float4 Magnify(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
     float2 view=min(SourceRect.zw,DestRect.zw/max(1.0,VDLayout.z));
     return tex2D(VDSampler,SourceRect.xy+0.5*SourceRect.zw+(localUV-0.5)*view);
 }
+#ifndef VD_COMPOSITOR
 technique MagnifierPiP { pass { VertexShader=VDVertex; PixelShader=Magnify; } }
+#endif

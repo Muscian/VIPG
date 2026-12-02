@@ -1,3 +1,4 @@
+import argparse
 import asyncio
 import base64
 import fcntl
@@ -279,19 +280,22 @@ def applications(rt: Runtime) -> tuple[web.Application, web.Application]:
 
 def compose() -> Runtime:
     from vd_capture import Capture
+    from vd_compositor import Compositor, VisualRouter
     from vd_context import SteamContext
     from vd_ocr import RapidOCRAdapter
     from vd_tts import Speech
     from vd_visual import VkBasalt
 
     data, cfg = data_dir(), config_dir()
+    router = VisualRouter(VkBasalt(cfg / "vkBasalt", data / "shaders"), Compositor(socket_path().parent.parent))
     return Runtime(
         ProfileStore(cfg / "visiondeck/profiles"),
-        VkBasalt(cfg / "vkBasalt", data / "shaders"),
+        router,
         Capture(data / "native/libvisiondeck_capture.so"),
         RapidOCRAdapter(data / "ocr/latin.onnx"),
         Speech(data / "voices"),
         SteamContext(),
+        visual_environment=router,
     )
 
 
@@ -323,5 +327,15 @@ async def serve() -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="VisionDeck accessibility daemon")
+    parser.add_argument("--clear-compositor", action="store_true")
+    if parser.parse_args().clear_compositor:
+        from vd_compositor import GRAPHICS_ERRORS, clear_stale_effect
+
+        try:
+            clear_stale_effect()
+        except GRAPHICS_ERRORS as exc:
+            logging.getLogger("visiondeck").warning("Could not clear the Gamescope effect: %s", exc)
+        return
     os.umask(0o077)
     asyncio.run(serve())

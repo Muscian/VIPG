@@ -8,7 +8,7 @@ VisionDeck can magnify part of a Vulkan game, enhance contrast and edges, and re
 
 Open **… → Decky → VisionDeck** in Gaming Mode. Select **Set up VisionDeck** while connected to the internet. Setup downloads the voices and Python dependencies and starts a user service. When the panel is ready, select **Test voice** and listen for the test sentence.
 
-For visual filters, open **Enable filters for a game** in the panel. Enter the displayed line in the game's Steam launch options and restart the game. Hold **L4 + L5 + R4 + R5** to create a filter in the standalone panel. Use Decky's **Saved profiles** section to name a snapshot, load it as the game's default, or add it to that game's carousel. The screen reader can also be tested without enabling the Vulkan layer.
+Hold **L4 + L5 + R4 + R5** to create a filter in the standalone panel. In compatible Gaming Mode sessions, Gamescope can apply filters automatically, including for OpenGL games. The Decky launch instructions are for the optional Vulkan layer. Use Decky's **Saved profiles** section to name a snapshot, load it as the game's default, or add it to that game's carousel.
 
 ## Testing
 

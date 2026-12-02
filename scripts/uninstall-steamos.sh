@@ -25,6 +25,11 @@ if [[ -L $config/vkBasalt/vkBasalt.conf && $(readlink "$config/vkBasalt/vkBasalt
 fi
 rm -f "$config/vkBasalt"/visiondeck.{conf,bin} "$config/visiondeck/retroarch.cfg"
 rm -f "${data%/visiondeck}/vulkan/implicit_layer.d"/visiondeck-{i686,x86_64}.json
+compositor_shaders=$HOME/.local/share/gamescope/reshade/Shaders/VisionDeck
+if [[ -d $compositor_shaders && ! -L $compositor_shaders ]]; then
+    rm -f -- "$compositor_shaders"/{VisionDeckGame.fx,VisionDeck.fxh,VisionDeck_Regional.fxh,VisionDeck_SmartContrastAndEdges.fx,VisionDeck_DynamicZones.fx,VisionDeck_MagnifierPiP.fx}
+    rmdir --ignore-fail-on-non-empty "$compositor_shaders"
+fi
 if [[ -d $plugin && -f $plugin/.visiondeck-managed && ! -L $plugin && -w $HOME/homebrew/plugins ]]; then
     rm -rf -- "$plugin"
 elif [[ -d $plugin ]]; then

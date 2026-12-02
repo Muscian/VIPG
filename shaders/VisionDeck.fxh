@@ -1,6 +1,11 @@
+#ifndef VISIONDECK_SHARED
+#define VISIONDECK_SHARED
+
 texture VDColor : COLOR;
 sampler VDSampler { Texture = VDColor; AddressU = CLAMP; AddressV = CLAMP; };
+#ifndef VD_PARAM
 #define VD_PARAM(name, index) uniform float4 name < source = "visiondeck"; slot = index; >
+#endif
 VD_PARAM(VDMaster, 0);
 VD_PARAM(VDDetail, 1);
 VD_PARAM(VDLayout, 2);
@@ -22,3 +27,5 @@ void VDVertex(uint id : SV_VertexID, out float4 pos : SV_Position, out float2 uv
     uv = float2((id << 1) & 2, id & 2);
     pos = float4(uv*float2(2,-2)+float2(-1,1),0,1);
 }
+
+#endif

@@ -21,13 +21,14 @@ visiondeck = "visiondeck_daemon.cli:main"
 visiondeck-panel = "vd_gamescope:main"
 
 [tool.setuptools]
-packages = ["visiondeck_core","visiondeck_ports","visiondeck_daemon","vd_visual","vd_retroarch","vd_capture","vd_ocr","vd_tts","vd_context","vd_gamescope"]
+packages = ["visiondeck_core","visiondeck_ports","visiondeck_daemon","vd_visual","vd_compositor","vd_retroarch","vd_capture","vd_ocr","vd_tts","vd_context","vd_gamescope"]
 
 [tool.setuptools.package-dir]
 visiondeck_core = "packages/core"
 visiondeck_ports = "packages/ports"
 visiondeck_daemon = "apps/daemon"
 vd_visual = "adapters/visual-vkbasalt"
+vd_compositor = "adapters/visual-gamescope"
 vd_retroarch = "adapters/visual-retroarch"
 vd_capture = "adapters/capture-pipewire"
 vd_ocr = "adapters/ocr-rapidocr"

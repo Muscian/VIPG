@@ -6,6 +6,7 @@ Wants=visiondeck-panel.service
 [Service]
 Type=simple
 ExecStart="@DAEMON@"
+ExecStopPost="@DAEMON@" --clear-compositor
 EnvironmentFile=-%h/.config/visiondeck/session.env
 Environment=OMP_NUM_THREADS=2
 Environment=OPENBLAS_NUM_THREADS=1

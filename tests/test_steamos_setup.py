@@ -19,6 +19,7 @@ def test_setup_installs_updates_and_removes_the_automatic_panel(tmp_path):
     data = tmp_path / "data/visiondeck"
     config = tmp_path / "config"
     services = config / "systemd/user"
+    compositor_shaders = tmp_path / ".local/share/gamescope/reshade/Shaders"
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     (data / "tools").mkdir(parents=True)
@@ -78,6 +79,12 @@ esac
         unit = (services / "visiondeck-panel.service").read_text()
         assert f'ExecStart="{data}/venv/bin/visiondeck-panel"' in unit
         assert "PartOf=visiondeck-daemon.service" in unit
+        assert f'ExecStopPost="{data}/venv/bin/visiondeck-daemon" --clear-compositor' in (
+            services / "visiondeck-daemon.service"
+        ).read_text()
+        assert (compositor_shaders / "VisionDeck/VisionDeckGame.fx").read_bytes() == (
+            REPO / "shaders/VisionDeckGame.fx"
+        ).read_bytes()
         assert profile.read_text() == contents
 
     previous = os.readlink(data / "venv")
@@ -88,9 +95,13 @@ esac
     assert (data / "revision").read_text().strip() == "second"
     assert (tmp_path / "panel-active").exists()
 
+    unrelated = compositor_shaders / "Unrelated.fx"
+    unrelated.write_text("keep")
     result = subprocess.run(["bash", REPO / "scripts/uninstall-steamos.sh"],
                             env=env, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     assert not (tmp_path / "panel-active").exists()
     assert not (services / "visiondeck-panel.service").exists()
+    assert not (compositor_shaders / "VisionDeck").exists()
+    assert unrelated.read_text() == "keep"
     assert profile.read_text() == contents

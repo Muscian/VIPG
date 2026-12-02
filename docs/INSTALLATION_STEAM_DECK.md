@@ -38,7 +38,7 @@ Gamescope routes input to VisionDeck while the panel is open. VisionDeck also gr
 
 ### Magnify the whole game frame
 
-First [enable the Vulkan layer](#enable-visual-filters) for an Xwayland game that accepts a normal mouse pointer. In the game's Steam Input layout, set **Trackpads → Right Trackpad Behavior → As Mouse**. This setting lets VisionDeck divert the trackpad's mouse events while zoomed.
+Use an Xwayland game that accepts a normal mouse pointer and has an [available visual renderer](#enable-visual-filters). In the game's Steam Input layout, set **Trackpads → Right Trackpad Behavior → As Mouse**. This setting lets VisionDeck divert the trackpad's mouse events while zoomed.
 
 1. Open the VisionDeck panel, check **Enable visual filters**, and press **B** to return to the game.
 2. Tap **R4**. On release, the center of the game frame fills the viewport at **1.5×**. Each tap increases zoom by **0.5×** up to **6×**. Tap **R5** to decrease by **0.5×**.
@@ -58,15 +58,17 @@ To read with the panel closed, bind **Keyboard → F8** to a spare button in the
 
 ### Enable visual filters
 
-To use the optional Vulkan layer, close the game and enter the following in **Game → ⚙ → Properties → General → Launch Options**.
+Start the game normally in Gaming Mode. Open **Regional filters → Add filter** in the VisionDeck panel. Adding your first filter enables visual filters. Use **Enable visual filters** to temporarily turn them off.
+
+VisionDeck automatically uses Gamescope's ReShade support for a focused Xwayland game without a loaded VisionDeck Vulkan layer, including native OpenGL games. This path requires the Gamescope ReShade protocol. For Wagotabi's native Linux build, remove VisionDeck's launch wrapper from the game's launch options and launch it normally.
+
+For a Vulkan game, you can choose the optional vkBasalt layer by closing the game and entering the following in **Game → ⚙ → Properties → General → Launch Options**.
 
 ```text
 "/home/deck/.local/share/visiondeck/launch" %command%
 ```
 
-Start the game again and open **Regional filters → Add filter** in the VisionDeck panel. Adding your first filter enables visual filters. Use the master checkbox to temporarily turn them off.
-
-Keep any existing launch arguments and use `%command%` once. Existing launch options with `--panel` also work. The launcher selects the VisionDeck configuration and disables the system vkBasalt layer for that process. Filters require a Vulkan renderer. Proton can use DXVK for Direct3D 9–11 or VKD3D-Proton for Direct3D 12.
+Keep any existing launch arguments and use `%command%` once. Existing launch options with `--panel` also work. The launcher selects the VisionDeck configuration and disables the system vkBasalt layer for that process. Proton can use DXVK for Direct3D 9–11 or VKD3D-Proton for Direct3D 12.
 
 **Anti-cheat.** Check whether the game allows post-processing layers before enabling them. Remove the launch option to play with the layer off.
 
@@ -129,7 +131,7 @@ Add `--appendconfig "/home/deck/.config/visiondeck/retroarch.cfg"` to your exist
 | Wayland Desktop Mode returns no image | grim requires a compositor that exposes screencopy. X11 sessions use XCB. From the intended session, run `systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XAUTHORITY` and restart the service. |
 | F8 does nothing | Check the game's controller layout and the `input` field in the health output. On Xwayland, VisionDeck listens on the available Steam and game displays. If Wayland reserves the key, use the panel button. |
 | The profile shows `global` | Check `xprop -root GAMESCOPE_FOCUSED_APP_GFX` on the main Gaming Mode display. You can also select the AppID explicitly from the CLI. |
-| Filters are missing | Verify the renderer uses Vulkan, check **Enable visual filters**, and restart the game after adding the launch option or updating VisionDeck. The layer reads subsequent changes during play. |
+| Filters are missing | Check **Enable visual filters** and confirm the filter was saved and enabled. Run `visiondeck health` while the game is focused. `visual_backend` reports `gamescope`, `vkbasalt`, or `unavailable`. `visual_error` can identify a missing Gamescope interface or a competing ReShade effect. |
 | OCR is slow or confuses text with the background | Tighten the region around the text and increase the interval. The first read loads the models. Stylized letters, outlines, and animated text can affect accuracy. |
 | The voice is silent | Run `visiondeck speak 'Voice test'`, check `tts_error` in the health output, and verify your audio output device. A missing voice falls back to `espeak-ng`. Playback uses `pw-play` or `aplay`. |
 | Port 17865 is in use | Identify the process with `ss -ltnp`. Free the port or close the second instance before restarting the service. |
@@ -142,6 +144,8 @@ Linux validation covered profiles, deduplication, IPC, events, and manual read p
 The Gaming Mode panel has Linux tests for Deck report decoding, four-grip hold priority, D-pad and stick navigation, A/B selection, narration, releasing gamepad grabs on close, centered zoom, and trackpad limits. The panel follows two simulated games with empty launch options and reconnects when the graphical session changes. Xvfb verifies the opaque full-screen panel, white focus outline, X11 focus properties, and game pointer recovery. A Vulkan sample running on Mesa lavapipe verified the full-viewport shader at 1×, centered at 6×, panned to an edge, and restored to 1×.
 
 For hardware acceptance, install or update from a build with the full-screen panel and open it in two games with empty Launch Options. Navigate with the built-in D-pad, left stick, A, and B. Check audible focus announcements, gamepad isolation, and input recovery after closing the panel or opening Quick Access. Check the displayed profile and read game text aloud. Test switching modes and suspending and resuming. For the optional Vulkan layer, test zoom, edge limits and right-trackpad recovery at 1× in an Xwayland game. Record SteamOS version, game architecture, rendering path, and capture backend.
+
+Test Wagotabi's native OpenGL build with empty Launch Options on Steam Deck. Verify the automatic Gamescope backend, regional filters, rectangle selection, zoom, and that the effect clears on leaving the game.
 
 ## Uninstall
 

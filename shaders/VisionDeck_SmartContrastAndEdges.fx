@@ -26,4 +26,6 @@ float4 Smart(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
     }
     return float4(rgb,c.a);
 }
+#ifndef VD_COMPOSITOR
 technique SmartContrastAndEdges { pass { VertexShader=VDVertex; PixelShader=Smart; } }
+#endif

@@ -99,32 +99,42 @@ class Gamescope:
 
     def zoom_available(self, name: str | None) -> bool:
         """Check the real X11 window owner's loaded layers before grabbing input."""
-        if name is None:
+        pid = self.game_owner(name)
+        try:
+            return pid is not None and visiondeck_layer_loaded(pid)
+        except OSError:
             return False
+
+    def game_display(self) -> str | None:
+        target = self.property("GAMESCOPE_FOCUS_DISPLAY")
+        if isinstance(target, bytes):
+            return local_display(target.rstrip(b"\0").decode("ascii", errors="replace"))
+        return None
+
+    def game_owner(self, name: str | None) -> int | None:
+        if name is None:
+            return None
         window = self.property("GAMESCOPE_FOCUSED_WINDOW")
         if not isinstance(window, int) or not window:
-            return False
+            return None
         try:
             connection = display.Display(name)
             try:
                 if not connection.has_extension("X-Resource"):
-                    return False
+                    return None
                 reply = connection.res_query_client_ids([{"client": window, "mask": res.LocalClientPIDMask}])
                 for identity in reply.ids:
                     if identity.spec.mask & res.LocalClientPIDMask and identity.value:
-                        return visiondeck_layer_loaded(identity.value[0])
+                        return identity.value[0]
             finally:
                 connection.close()
         except (OSError, *X_ERRORS):
             pass
-        return False
+        return None
 
     def filters_available(self) -> bool:
         """Use the game display even if Gamescope routes the pointer elsewhere."""
-        target = self.property("GAMESCOPE_FOCUS_DISPLAY")
-        if isinstance(target, bytes):
-            return self.zoom_available(local_display(target.rstrip(b"\0").decode("ascii", errors="replace")))
-        return False
+        return self.zoom_available(self.game_display())
 
     def size(self) -> tuple[int, int]:
         geometry = self.root.get_geometry()

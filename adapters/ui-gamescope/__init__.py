@@ -143,6 +143,13 @@ class PanelSession:
             raise RuntimeError("Waiting for the active game profile. Try again in a moment.")
         self.key = state["key"]
         self.menu.update(state)
+        backend = state.get("visual_backend")
+        if backend is None:
+            self.menu.zoom_available = self.gamescope.zoom_available(self.focus[1])
+            self.filters_available = self.menu.zoom_available or self.gamescope.filters_available()
+        else:
+            self.filters_available = backend in ("vkbasalt", "gamescope")
+            self.menu.zoom_available = self.filters_available and self.focus[1] is not None
         return state
 
     def announce(self, *, overview: bool = False) -> None:
@@ -150,8 +157,7 @@ class PanelSession:
 
     async def show(self, message: str = "") -> None:
         self.menu = Menu()
-        self.menu.zoom_available = self.gamescope.zoom_available(self.focus[1])
-        self.filters_available = self.menu.zoom_available or self.gamescope.filters_available()
+        self.filters_available = False
         self.toast_until = 0
         self.menu.message = message
         self.buttons = MenuButtons()
@@ -206,10 +212,8 @@ class PanelSession:
             return
         try:
             if previous.zoom == 1:
-                if not self.gamescope.zoom_available(self.focus[1]):
-                    return
                 await self.refresh()
-                if not self.menu.profile["visual"]["enabled"]:
+                if not self.menu.zoom_available or not self.menu.profile["visual"]["enabled"]:
                     return
                 self.pointer.grab(self.focus[1])
                 self.zoom_key = self.key
@@ -272,8 +276,9 @@ class PanelSession:
         self.sent_region, self.region_sent_at = region, time.monotonic()
 
     async def begin_region(self) -> None:
-        if not self.filters_available and not self.gamescope.filters_available():
-            raise RuntimeError("Restart the game with the VisionDeck Vulkan layer to select a rectangle.")
+        await self.refresh()
+        if not self.filters_available:
+            raise RuntimeError("The game has no available VisionDeck renderer for rectangle selection.")
         self.region = RegionControls(self.menu.draft.region)
         self.zoom.touch = None
         try:

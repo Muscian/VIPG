@@ -17,4 +17,6 @@ float4 Zones(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
     if (VDMaster.x<0.5) return c;
     return float4(regionalFilters(legacyZones(c.rgb,uv),uv),c.a);
 }
+#ifndef VD_COMPOSITOR
 technique DynamicZones { pass { VertexShader=VDVertex; PixelShader=Zones; } }
+#endif

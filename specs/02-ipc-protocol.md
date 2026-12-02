@@ -4,7 +4,7 @@ The HTTP API uses UTF-8 JSON and WebSocket events. Its private socket is at `$XD
 
 | Method and path | Input | Success |
 |---|---|---|
-| GET /v1/state | — | `key`, `auto`, effective `profile`, `default_visual`, `library`, `carousel`, `active_saved`, and `visual_revision` |
+| GET /v1/state | — | `key`, `auto`, effective `profile`, `default_visual`, `library`, `carousel`, `active_saved`, `visual_revision`, and `visual_backend` |
 | PUT /v1/context | `{"key":"auto"}`, or a key like `global`, `steam-123`, or `exe-name` | Effective state |
 | PATCH /v1/profile | `{"key":"steam-123","patch":{"reader":{"interval_ms":750}}}` | State, provided the key is still active. An optional `revision` rejects stale visual edits. |
 | POST /v1/save-profile | `{"key":"steam-123","name":"Night scenes"}` | State and `saved_id`. Omit the name for an automatically numbered profile. |
@@ -30,3 +30,5 @@ The preview connection owns the temporary selection until it disconnects, times 
 The panel speech connection pauses game capture while open. It speaks English panel labels at the profile's voice rate. The daemon resumes game reading when the panel disconnects.
 
 The original `presets` state field and `POST /v1/preset` remain available to clients built against the earlier v1 contract.
+
+`visual_backend` identifies `vkbasalt`, `gamescope`, or `unavailable` for the focused game. Health also returns `visual_error` with a renderer diagnostic when one is available.
