@@ -83,6 +83,7 @@ class Runtime:
             "active_saved": self.active_saved,
             "visual_revision": self.visual_revision,
             "visual_backend": self.visual_environment.backend if self.visual_environment else None,
+            "visual_error": self.visual_environment.detail if self.visual_environment else "",
             "presets": list(PRESETS),
         }
 
@@ -157,7 +158,7 @@ class Runtime:
                 self.visual_revision += 1
                 self.selection = self.selection_owner = None
             self.active_saved = None
-            if not updated.visual.enabled:
+            if old.visual.enabled and not updated.visual.enabled:
                 self.fullscreen = self.magnifier_owner = None
         self.default_visual = updated.visual
         if not visual_edit and self.active_saved is not None:
@@ -269,8 +270,6 @@ class Runtime:
                 raise ContextChanged("The active game changed.")
             if view.zoom > 1 and self.visual_environment and self.visual_environment.backend == "unavailable":
                 raise ValueError("The game has no available VisionDeck renderer.")
-            if not self.profile.visual.enabled and self.magnifier_owner is not owner:
-                raise ValueError("Turn on visual filters to use full-screen zoom.")
             if self.magnifier_owner is not None and self.magnifier_owner is not owner:
                 raise ContextChanged("Full-screen zoom is in use by another panel.")
             if view.zoom == 1:
@@ -400,9 +399,10 @@ class Runtime:
                     next_context = time.monotonic() + 1
                 if self.visual_environment and time.monotonic() >= next_visual:
                     async with self.guard:
-                        previous = self.visual_environment.backend
-                        self.visual_environment.refresh()
-                        if self.visual_environment.backend != previous:
+                        visual = self.visual_environment
+                        previous = visual.backend, visual.detail
+                        visual.refresh()
+                        if (visual.backend, visual.detail) != previous:
                             self._publish_state()
                     next_visual = time.monotonic() + 0.5
                 if self.context.hotkey() and (reading is None or reading.done()):

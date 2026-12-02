@@ -231,11 +231,27 @@ async def test_compositor_renderer_allows_zoom_without_a_vulkan_layer(panel):
     panel.gamescope.zoom_available.return_value = False
     panel.gamescope.filters_available.return_value = False
     panel.client.request.return_value["visual_backend"] = "gamescope"
+    panel.client.request.return_value["profile"]["visual"]["enabled"] = False
     await panel.action("increase")
     panel.pointer.grab.assert_called_once_with(":5")
     panel.link.apply.assert_awaited_once_with("steam-42", FullscreenMagnifier(zoom=1.5))
     await panel.action("panel")
     assert panel.filters_available and panel.menu.zoom_available
+
+
+async def test_panel_shows_and_announces_why_the_renderer_is_unavailable(panel):
+    state = panel.client.request.return_value
+    state.update(visual_backend="unavailable", visual_error="Gamescope does not expose the ReShade protocol.")
+    await panel.action("panel")
+    assert panel.menu.subtitle() == state["visual_error"]
+    assert state["visual_error"] in panel.narration.announce.call_args.args[0]
+    assert not panel.filters_available and not panel.menu.zoom_available
+
+    panel.focus = (42, None)
+    state.update(visual_backend="gamescope", visual_error="")
+    await panel.refresh()
+    assert panel.filters_available and not panel.menu.zoom_available
+    assert "Xwayland pointer" in panel.menu.subtitle()
 
 
 async def test_panel_follows_two_games_without_launch_options(panel):

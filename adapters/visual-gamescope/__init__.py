@@ -50,28 +50,45 @@ def clear_stale_effect() -> None:
 def open_reshade(game: Gamescope, runtime_dir: Path) -> ReShadeConnection:
     # The X11 listening socket may belong to Xwayland or to the process
     # that created it and passed it to Xwayland. Match the Wayland peer.
-    with socket.fromfd(game.connection.fileno(), socket.AF_UNIX, socket.SOCK_STREAM) as x11:
-        x_pid, _, _ = peer_credentials(x11)
-    peers = {x_pid}
-    with suppress(OSError, ValueError):
+    peers: set[int] = set()
+    with suppress(OSError, ValueError, IndexError):
+        with socket.fromfd(game.connection.fileno(), socket.AF_UNIX, socket.SOCK_STREAM) as x11:
+            x_pid, _, _ = peer_credentials(x11)
+        peers.add(x_pid)
         stat = Path(f"/proc/{x_pid}/stat").read_text()
         peers.add(int(stat.rsplit(")", 1)[1].split()[1]))
-    for path in display_candidates(runtime_dir):
-        connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        try:
-            connection.settimeout(TIMEOUT)
-            connection.connect(str(path))
-            pid, uid, _ = peer_credentials(connection)
-        except OSError:
-            connection.close()
-            continue
-        if pid in peers and uid == os.getuid():
+
+    candidates: list[socket.socket] = []
+    try:
+        for path in display_candidates(runtime_dir):
+            connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             try:
-                return ReShadeConnection(connection)
+                connection.settimeout(TIMEOUT)
+                connection.connect(str(path))
+                pid, uid, _ = peer_credentials(connection)
             except OSError:
                 connection.close()
-                raise
-        connection.close()
+                continue
+            if uid != os.getuid():
+                connection.close()
+                continue
+            candidates.append(connection)
+            if pid in peers:
+                link = ReShadeConnection(connection)
+                candidates.pop()
+                return link
+
+        # Some launchers put the X11 socket behind a different process. The
+        # fallback still requires a same-user server exposing the protocol.
+        if len(candidates) == 1:
+            link = ReShadeConnection(candidates[0])
+            candidates.pop()
+            return link
+        if candidates:
+            raise OSError("Could not identify which Gamescope session is active.")
+    finally:
+        for connection in candidates:
+            connection.close()
     raise OSError("The active Gamescope Wayland socket was not found.")
 
 
@@ -94,22 +111,18 @@ class Compositor:
             self.next_probe = now + 2
         game = self.game
         if game is None:
+            self.detail = "The Gamescope session was not found."
             return "unavailable"
         app, _ = game.focus()
         if not app or key != f"steam-{app}":
-            self.detail = ""
+            self.detail = "Waiting for the focused game's profile." if app else "Gamescope has no focused game."
             return "unavailable"
         pid = game.game_owner(game.game_display())
-        if pid is None:
-            self.detail = "The game's Xwayland window could not be identified."
-            return "unavailable"
-        try:
-            if visiondeck_layer_loaded(pid):
+        # Only the Vulkan fallback needs to identify the game's process.
+        with suppress(OSError):
+            if pid is not None and visiondeck_layer_loaded(pid):
                 self.detail = ""
                 return "vkbasalt"
-        except OSError:
-            self.detail = "The game's loaded graphics libraries could not be read."
-            return "unavailable"
         path = game.property(EFFECT_PROPERTY)
         if path and path != EFFECT.encode("ascii"):
             self.detail = "Gamescope is already using another ReShade effect."

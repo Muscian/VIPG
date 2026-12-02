@@ -4,7 +4,7 @@ The HTTP API uses UTF-8 JSON and WebSocket events. Its private socket is at `$XD
 
 | Method and path | Input | Success |
 |---|---|---|
-| GET /v1/state | — | `key`, `auto`, effective `profile`, `default_visual`, `library`, `carousel`, `active_saved`, `visual_revision`, and `visual_backend` |
+| GET /v1/state | — | `key`, `auto`, effective `profile`, `default_visual`, `library`, `carousel`, `active_saved`, `visual_revision`, `visual_backend`, and `visual_error` |
 | PUT /v1/context | `{"key":"auto"}`, or a key like `global`, `steam-123`, or `exe-name` | Effective state |
 | PATCH /v1/profile | `{"key":"steam-123","patch":{"reader":{"interval_ms":750}}}` | State, provided the key is still active. An optional `revision` rejects stale visual edits. |
 | POST /v1/save-profile | `{"key":"steam-123","name":"Night scenes"}` | State and `saved_id`. Omit the name for an automatically numbered profile. |
@@ -23,7 +23,7 @@ The HTTP API uses UTF-8 JSON and WebSocket events. Its private socket is at `$XD
 
 Status 400 indicates invalid input, 409 a stale context, 503 an unavailable device or engine, and 413 an oversized request. A profile update can change individual coordinates. If a client receives 409, it should read the current state again. Manual speech accepts up to 4,000 characters. Images stay on the device.
 
-The magnifier message contains the active profile key, a zoom from 1 to 6, and a normalized view center. The service clamps the sampled rectangle to the frame. Visual filters must be enabled when zoom starts. The connection owns the view until it sends 1×, disconnects, times out after three seconds of inactivity, or loses the active game. While zoomed, send the current view periodically.
+The magnifier message contains the active profile key, a zoom from 1 to 6, and a normalized view center. The service clamps the sampled rectangle to the frame. Zoom can start with or without profile filters enabled. The connection owns the view until it sends 1×, disconnects, times out after three seconds of inactivity, or loses the active game. While zoomed, send the current view periodically.
 
 The preview connection owns the temporary selection until it disconnects, times out after three seconds, or loses the active game or visual revision. The client sends the current rectangle periodically. To commit the filter, send the revised `visual.filters` list with the same revision via `PATCH /v1/profile`. State returns the library's IDs and names. A null `active_saved` represents the game default.
 
@@ -31,4 +31,4 @@ The panel speech connection pauses game capture while open. It speaks English pa
 
 The original `presets` state field and `POST /v1/preset` remain available to clients built against the earlier v1 contract.
 
-`visual_backend` identifies `vkbasalt`, `gamescope`, or `unavailable` for the focused game. Health also returns `visual_error` with a renderer diagnostic when one is available.
+`visual_backend` identifies `vkbasalt`, `gamescope`, or `unavailable` for the focused game. State and health return a renderer diagnostic in `visual_error` when one is available.

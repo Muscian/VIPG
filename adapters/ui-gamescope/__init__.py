@@ -144,12 +144,17 @@ class PanelSession:
         self.key = state["key"]
         self.menu.update(state)
         backend = state.get("visual_backend")
+        self.menu.visual_status = ""
         if backend is None:
             self.menu.zoom_available = self.gamescope.zoom_available(self.focus[1])
             self.filters_available = self.menu.zoom_available or self.gamescope.filters_available()
         else:
             self.filters_available = backend in ("vkbasalt", "gamescope")
             self.menu.zoom_available = self.filters_available and self.focus[1] is not None
+            if not self.filters_available:
+                self.menu.visual_status = state.get("visual_error") or "Waiting for a visual renderer"
+            elif not self.menu.zoom_available:
+                self.menu.visual_status = "Full-screen zoom needs the game's Xwayland pointer"
         return state
 
     def announce(self, *, overview: bool = False) -> None:
@@ -213,7 +218,7 @@ class PanelSession:
         try:
             if previous.zoom == 1:
                 await self.refresh()
-                if not self.menu.zoom_available or not self.menu.profile["visual"]["enabled"]:
+                if not self.menu.zoom_available:
                     return
                 self.pointer.grab(self.focus[1])
                 self.zoom_key = self.key
@@ -243,8 +248,9 @@ class PanelSession:
         return state
 
     async def patch_visual(self, patch: dict, revision: int) -> None:
+        enabled = self.menu.profile["visual"]["enabled"]
         await self.edit("profile", patch={"visual": patch}, revision=revision)
-        if not self.menu.profile["visual"]["enabled"] and self.zoom.view.zoom > 1:
+        if enabled and not self.menu.profile["visual"]["enabled"] and self.zoom.view.zoom > 1:
             await self.reset_zoom()
 
     async def save_filter(self, *, remove: bool = False) -> None:
@@ -278,7 +284,7 @@ class PanelSession:
     async def begin_region(self) -> None:
         await self.refresh()
         if not self.filters_available:
-            raise RuntimeError("The game has no available VisionDeck renderer for rectangle selection.")
+            raise RuntimeError(self.menu.visual_status or "The game has no renderer for rectangle selection.")
         self.region = RegionControls(self.menu.draft.region)
         self.zoom.touch = None
         try:
@@ -347,8 +353,9 @@ class PanelSession:
         elif action == "member":
             await self.edit("carousel", id=menu.saved_id, included=menu.saved_id not in menu.carousel)
         else:
+            enabled = menu.profile["visual"]["enabled"]
             await self.edit("load-profile", id=menu.saved_id)
-            if not menu.profile["visual"]["enabled"] and self.zoom.view.zoom > 1:
+            if enabled and not menu.profile["visual"]["enabled"] and self.zoom.view.zoom > 1:
                 await self.reset_zoom()
             menu.message = "Loaded as the game default"
 

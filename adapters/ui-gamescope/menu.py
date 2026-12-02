@@ -77,6 +77,7 @@ class Menu:
         self.active_saved: str | None = None
         self.revision = 0
         self.zoom_available = False
+        self.visual_status = ""
         self.page = "home"
         self.parents: list[tuple[str, int]] = []
         self.index = 0
@@ -187,6 +188,8 @@ class Menu:
 
     def subtitle(self) -> str:
         if self.page == "home":
+            if self.visual_status:
+                return self.visual_status
             if not self.zoom_available:
                 return "Full-screen zoom needs game setup"
             return "Visual edits apply to the game default" if self.active_saved else ""
@@ -221,7 +224,7 @@ class Menu:
             zoom_label = "Zoom one time" if zoom == 1 else f"Zoom {zoom:g} times"
             parts.extend((self.title(), f"Profile {key}", self.library.get(self.active_saved, "Game default"), zoom_label))
             if subtitle := self.subtitle():
-                parts.append(subtitle)
+                parts.append(subtitle.rstrip(".!?"))
         if self.message:
             parts.append(self.message.rstrip(".!?"))
         row = options[self.index]

@@ -40,9 +40,8 @@ Gamescope routes input to VisionDeck while the panel is open. VisionDeck also gr
 
 Use an Xwayland game that accepts a normal mouse pointer and has an [available visual renderer](#enable-visual-filters). In the game's Steam Input layout, set **Trackpads → Right Trackpad Behavior → As Mouse**. This setting lets VisionDeck divert the trackpad's mouse events while zoomed.
 
-1. Open the VisionDeck panel, check **Enable visual filters**, and press **B** to return to the game.
-2. Tap **R4**. On release, the center of the game frame fills the viewport at **1.5×**. Each tap increases zoom by **0.5×** up to **6×**. Tap **R5** to decrease by **0.5×**.
-3. While zoomed, slide a finger on the right trackpad to move the view. Lift and touch down again to start another swipe. Zoom changes keep the current center within the available frame. At **1×**, VisionDeck restores the full frame with your profile filters and returns the trackpad to its Steam Input mouse behavior. The next zoom starts in the center.
+1. With the panel closed, tap **R4**. On release, the center of the game frame fills the viewport at **1.5×**. Each tap increases zoom by **0.5×** up to **6×**. Tap **R5** to decrease by **0.5×**. Zoom also works when **Enable visual filters** is unchecked.
+2. While zoomed, slide a finger on the right trackpad to move the view. Lift and touch down again to start another swipe. Zoom changes keep the current center within the available frame. At **1×**, VisionDeck restores the full frame with your profile filters and returns the trackpad to its Steam Input mouse behavior. The next zoom starts in the center.
 
 During full-screen zoom, VisionDeck holds the Xwayland pointer, which also affects external mice and any other control mapped to mouse events. Use a normal gamepad binding for those controls if you need them while zoomed. Leaving the game for the Steam menu, switching games, or exiting the game releases the pointer and clears the temporary zoom.
 
@@ -131,7 +130,7 @@ Add `--appendconfig "/home/deck/.config/visiondeck/retroarch.cfg"` to your exist
 | Wayland Desktop Mode returns no image | grim requires a compositor that exposes screencopy. X11 sessions use XCB. From the intended session, run `systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XAUTHORITY` and restart the service. |
 | F8 does nothing | Check the game's controller layout and the `input` field in the health output. On Xwayland, VisionDeck listens on the available Steam and game displays. If Wayland reserves the key, use the panel button. |
 | The profile shows `global` | Check `xprop -root GAMESCOPE_FOCUSED_APP_GFX` on the main Gaming Mode display. You can also select the AppID explicitly from the CLI. |
-| Filters are missing | Check **Enable visual filters** and confirm the filter was saved and enabled. Run `visiondeck health` while the game is focused. `visual_backend` reports `gamescope`, `vkbasalt`, or `unavailable`. `visual_error` can identify a missing Gamescope interface or a competing ReShade effect. |
+| Filters are missing | Check **Enable visual filters** and confirm the filter was saved and enabled. The main panel shows a diagnostic below the profile name if VisionDeck cannot connect to the renderer. `visiondeck health` also reports `visual_backend` and `visual_error` while the game is focused. |
 | OCR is slow or confuses text with the background | Tighten the region around the text and increase the interval. The first read loads the models. Stylized letters, outlines, and animated text can affect accuracy. |
 | The voice is silent | Run `visiondeck speak 'Voice test'`, check `tts_error` in the health output, and verify your audio output device. A missing voice falls back to `espeak-ng`. Playback uses `pw-play` or `aplay`. |
 | Port 17865 is in use | Identify the process with `ss -ltnp`. Free the port or close the second instance before restarting the service. |

@@ -98,9 +98,9 @@ async def test_retroarch_local_image_only(rt: Runtime) -> None:
 
 async def test_fullscreen_magnifier_is_temporary_and_owns_its_connection(rt: Runtime) -> None:
     await rt.select("auto")
-    await rt.patch(rt.key, {"visual": {"enabled": True, "magnifier": {"enabled": True}}})
     api, _ = applications(rt)
     saved = rt.profiles.get(rt.key)
+    assert not saved.visual.enabled
     async with TestClient(TestServer(api)) as c:
         ws = await c.ws_connect("/v1/magnifier")
         await ws.send_json({"key": rt.key, "zoom": 2, "x": 0.6, "y": 0.4})

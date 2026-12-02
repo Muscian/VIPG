@@ -1,9 +1,11 @@
+import os
 import socket
 import struct
 from threading import Thread
 from unittest.mock import Mock
 
-from vd_compositor import EFFECT, EFFECT_PROPERTY, TECHNIQUE_PROPERTY, Compositor, VisualRouter
+import pytest
+from vd_compositor import EFFECT, EFFECT_PROPERTY, TECHNIQUE_PROPERTY, Compositor, VisualRouter, open_reshade
 from vd_compositor.wayland import INTERFACE, ReShadeConnection, array, message, words
 from vd_visual.uniforms import UNIFORM_NAMES, uniform_vectors
 from visiondeck_core import ScreenRegion, VisualFilterConfig
@@ -49,15 +51,23 @@ def test_wayland_registry_binding_and_uniform_wire_format():
     assert received == messages
 
 
-def test_router_switches_focused_games_and_updates_only_changed_vectors(monkeypatch, tmp_path):
+@pytest.mark.parametrize("process_status", ["opengl", "unreadable", "unknown"])
+def test_router_switches_focused_games_and_updates_only_changed_vectors(monkeypatch, tmp_path, process_status):
     layer_loaded = False
-    monkeypatch.setattr("vd_compositor.visiondeck_layer_loaded", lambda pid: layer_loaded)
+
+    def layer_status(pid):
+        assert pid == 123
+        if not layer_loaded and process_status == "unreadable":
+            raise PermissionError("Cannot read process maps")
+        return layer_loaded
+
+    monkeypatch.setattr("vd_compositor.visiondeck_layer_loaded", layer_status)
 
     props = {TECHNIQUE_PROPERTY: 6}
     game = Mock()
     game.focus.return_value = (42, ":5")
     game.game_display.return_value = ":5"
-    game.game_owner.return_value = 123
+    game.game_owner.return_value = None if process_status == "unknown" else 123
     game.property.side_effect = props.get
     game.atom.side_effect = lambda name: name
     game.root.change_property.side_effect = lambda name, type_, fmt, data: props.update({
@@ -92,6 +102,7 @@ def test_router_switches_focused_games_and_updates_only_changed_vectors(monkeypa
 
     # The process acquires the Vulkan layer later and gets the same active viewport.
     layer_loaded = True
+    game.game_owner.return_value = 123
     router.refresh()
     assert router.backend == "vkbasalt"
     assert EFFECT_PROPERTY not in props and props[TECHNIQUE_PROPERTY] == 6
@@ -106,6 +117,39 @@ def test_router_switches_focused_games_and_updates_only_changed_vectors(monkeypa
     assert EFFECT_PROPERTY not in props
     router.close()
     link.close.assert_called_once()
+
+
+def test_reshade_socket_fallback_prefers_the_matching_session(monkeypatch, tmp_path):
+    monkeypatch.delenv("GAMESCOPE_WAYLAND_DISPLAY", raising=False)
+    first = str(tmp_path / "gamescope-0")
+    second = str(tmp_path / "gamescope-1")
+    x11, server = socket.socketpair()
+    game = Mock()
+    game.connection.fileno.return_value = x11.fileno()
+    x11_pid = os.getpid()
+    second_pid = 10000001
+
+    def credentials(connection):
+        address = connection.getpeername()
+        pid = {first: 10000000, second: second_pid}.get(address, x11_pid)
+        return pid, os.getuid(), os.getgid()
+
+    monkeypatch.setattr("vd_compositor.peer_credentials", credentials)
+    monkeypatch.setattr("vd_compositor.ReShadeConnection", lambda connection: connection)
+    with x11, server, socket.socket(socket.AF_UNIX) as first_listener, socket.socket(socket.AF_UNIX) as second_listener:
+        first_listener.bind(first)
+        first_listener.listen()
+        with open_reshade(game, tmp_path) as link:
+            assert link.getpeername() == first
+
+        second_listener.bind(second)
+        second_listener.listen()
+        with pytest.raises(OSError, match="which Gamescope session"):
+            open_reshade(game, tmp_path)
+
+        second_pid = x11_pid
+        with open_reshade(game, tmp_path) as link:
+            assert link.getpeername() == second
 
 
 def test_gamescope_zoom_and_cleanup_leave_unrelated_effect_intact(monkeypatch, tmp_path):
@@ -124,7 +168,7 @@ def test_gamescope_zoom_and_cleanup_leave_unrelated_effect_intact(monkeypatch, t
 
     router = VisualRouter(Mock(), Compositor(tmp_path))
     router.set_context("steam-42")
-    router.apply(VisualFilterConfig(enabled=True))
+    router.apply(VisualFilterConfig())
     router.refresh()
     assert router.backend == "unavailable"
     assert "another ReShade effect" in router.detail
@@ -135,7 +179,7 @@ def test_gamescope_zoom_and_cleanup_leave_unrelated_effect_intact(monkeypatch, t
     router.refresh()
     assert router.backend == "gamescope"
     root.change_property.assert_not_called()  # A neutral profile costs no compositor pass.
-    router.apply(VisualFilterConfig(enabled=True), fullscreen=FullscreenMagnifier(zoom=2))
+    router.apply(VisualFilterConfig(), fullscreen=FullscreenMagnifier(zoom=2))
     assert router.compositor.active
     effect_path = b"Custom.fx"
     router.close()
