@@ -6,11 +6,7 @@ Usá la Deck física para validar el camino real de VisionDeck por Gamescope, Pi
 
 La ruta más corta es ejecutar Codex CLI en una computadora de la misma red que la Deck. En Modo Escritorio, abrí Konsole, configurá una contraseña con `passwd` si aún no tenés una y ejecutá `sudo systemctl start sshd`. Desde la computadora de desarrollo, verificá la huella SSH con la que muestra `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` en la Deck e instalá tu clave pública con `ssh-copy-id deck@IP_DE_LA_DECK`. Volvé a Modo Juego. El servicio iniciado con `start` puede requerir otro inicio después de reiniciar.
 
-Para Codex Cloud, el propio entorno que ejecuta el agente necesita una ruta privada hacia la Deck (por ejemplo, una VPN entre ambos), una identidad SSH autorizada y la huella verificada en ese entorno. Una dirección de la LAN de tu casa sólo sirve si ese entorno puede alcanzarla. La herramienta acepta cualquier alias de OpenSSH, incluyendo uno configurado con ProxyJump. Probá desde la terminal donde corre el agente:
-
-```bash
-ssh -o BatchMode=yes deck@IP_DE_LA_DECK 'id -un; systemctl --user is-system-running'
-```
+Para Codex Cloud, seguí la [configuración de la VPN y del entorno](CODEX_CLOUD_DECK.md). Una vez configurado, usá `deck=cloud-deck` en los comandos de esta guía.
 
 ## Ciclo del agente
 

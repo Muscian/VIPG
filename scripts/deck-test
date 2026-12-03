@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 usage() {
-    echo 'Usage: deck-test SSH_HOST {deploy|status|events|frame|verify-zoom|control [args...]}' >&2
+    echo 'Usage: deck-test SSH_HOST {doctor|deploy|status|events|frame|verify-zoom|control [args...]}' >&2
     echo 'frame writes PNG to stdout. verify-zoom writes a ZIP, including on assertion failure.' >&2
     exit 2
 }
@@ -9,7 +9,20 @@ usage() {
 [[ $2 == control || $# == 2 ]] || usage
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
 remote=(ssh -T -o BatchMode=yes -o ConnectTimeout=10 -- "$1")
+if [[ $1 == cloud-deck ]]; then
+    remote=(python3 "$root/scripts/cloud_deck.py" ssh)
+fi
 case "$2" in
+doctor)
+    "${remote[@]}" '
+        set -eu
+        . /etc/os-release
+        test "$ID" = steamos || { echo "Expected SteamOS, found $ID" >&2; exit 1; }
+        test "$(id -un)" = deck || { echo "Expected the deck user" >&2; exit 1; }
+        systemctl --user show-environment >/dev/null
+        printf "SSH OK: %s@%s, %s, user systemd available\n" "$(id -un)" "$(hostname)" "$PRETTY_NAME"
+    '
+    ;;
 deploy)
     revision=$(git -C "$root" rev-parse HEAD)
     if [[ -n $(git -C "$root" status --porcelain --untracked-files=normal) ]]; then

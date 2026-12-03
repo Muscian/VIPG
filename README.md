@@ -67,3 +67,5 @@ The distribution guide covers the installer and Decky package. The distribution 
 VisionDeck's own code uses the MIT license. Bundled native libraries, Decky code, and models retain their original licenses. [License](LICENSE) · [Third-party notices](docs/THIRD_PARTY.md)
 
 Agents can deploy a commit, inspect a live Gamescope session and verify a visual change on a physical Steam Deck. [Hardware testing guide](docs/DECK_TESTING.md)
+
+To connect a Codex Cloud environment to your physical Deck, follow the [tailnet and Cloud environment setup](docs/CODEX_CLOUD_DECK.md).

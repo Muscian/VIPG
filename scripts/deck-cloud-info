@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Run on the Deck after enabling Tailscale SSH.
+set -euo pipefail
+ts=$(command -v tailscale || echo /opt/tailscale/tailscale)
+ip=$("$ts" ip -4)
+key=$("$ts" debug netmap | jq -er '.SelfNode.Hostinfo.sshHostKeys[] | select(startswith("ssh-ed25519 "))')
+printf 'VISIONDECK_TS_IP=%s\nVISIONDECK_TS_HOST_KEY=%s\n' "$ip" "$key"
