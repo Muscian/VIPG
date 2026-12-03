@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+usage() {
+    echo 'Usage: deck-test SSH_HOST {deploy|status|events|frame|verify-zoom|control [args...]}' >&2
+    echo 'frame writes PNG to stdout. verify-zoom writes a ZIP, including on assertion failure.' >&2
+    exit 2
+}
+[[ $# -ge 2 && $1 != -* && -n $1 ]] || usage
+[[ $2 == control || $# == 2 ]] || usage
+root=$(cd -- "$(dirname -- "$0")/.." && pwd)
+remote=(ssh -T -o BatchMode=yes -o ConnectTimeout=10 -- "$1")
+case "$2" in
+deploy)
+    revision=$(git -C "$root" rev-parse HEAD)
+    if [[ -n $(git -C "$root" status --porcelain --untracked-files=normal) ]]; then
+        echo 'Commit your changes before deploying. Only committed source is sent.' >&2
+        exit 1
+    fi
+    git -C "$root" archive "$revision" | "${remote[@]}" "
+        set -eu
+        stage=\$(mktemp -d)
+        trap 'rm -rf -- \"\$stage\"' EXIT
+        tar -x -C \"\$stage\"
+        bash \"\$stage/scripts/setup-steamos.sh\" '$revision'
+    "
+    ;;
+control)
+    shift 2
+    [[ $# -gt 0 ]] || usage
+    printf -v args ' %q' "$@"
+    "${remote[@]}" "exec \"\${XDG_DATA_HOME:-\$HOME/.local/share}/visiondeck/venv/bin/visiondeck\"$args"
+    ;;
+status|events|frame|verify-zoom)
+    revision=$(git -C "$root" rev-parse HEAD)
+    "${remote[@]}" "exec \"\${XDG_DATA_HOME:-\$HOME/.local/share}/visiondeck/venv/bin/python\" - '$2' '$revision'" < "$root/scripts/deck_probe.py"
+    ;;
+*) usage ;;
+esac
